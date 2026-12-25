@@ -2,6 +2,8 @@
 
 六俠尋硯，橫向水墨動作遊戲。十關、六位俠客、八種敵人、十位頭目。
 
+**直接玩（手機、電腦都可以）：https://unicornwall-chen.github.io/ink-brawler/**
+
 ## 用 Godot 啟動
 1. 安裝 **Godot 4.3**（標準版，不用 .NET 版）。
 2. 下載專案：按綠色的 **Code → Download ZIP** 後解壓縮，或用 `git clone`。
