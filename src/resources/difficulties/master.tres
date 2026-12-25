@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DifficultyConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/difficulty_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "宗師境"
+level = 2
+attack_tokens = 3
+block_chance = 0.22
+dodge_chance = 0.15
+food_drop_rate = 0.25
+continue_limit = 3
+score_multiplier = 1.3
+enemy_damage_multiplier = 1.2
+enemy_hp_multiplier = 1.1
+enemy_count_multiplier = 1.2

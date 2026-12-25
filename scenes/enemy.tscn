@@ -1,0 +1,108 @@
+[gd_scene load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://src/actors/enemy.gd" id="1"]
+[ext_resource type="Script" path="res://src/combat/hitbox_component.gd" id="2"]
+[ext_resource type="Script" path="res://src/combat/hurtbox_component.gd" id="3"]
+[ext_resource type="Script" path="res://src/combat/fsm/state_machine.gd" id="4"]
+[ext_resource type="Script" path="res://src/combat/fsm/idle_state.gd" id="s_Idle"]
+[ext_resource type="Script" path="res://src/combat/fsm/move_state.gd" id="s_Move"]
+[ext_resource type="Script" path="res://src/combat/fsm/run_state.gd" id="s_Run"]
+[ext_resource type="Script" path="res://src/combat/fsm/jump_state.gd" id="s_Jump"]
+[ext_resource type="Script" path="res://src/combat/fsm/attack_combo_state.gd" id="s_AttackCombo"]
+[ext_resource type="Script" path="res://src/combat/fsm/grab_throw_state.gd" id="s_GrabThrow"]
+[ext_resource type="Script" path="res://src/combat/fsm/skill_state.gd" id="s_Skill"]
+[ext_resource type="Script" path="res://src/combat/fsm/ultimate_state.gd" id="s_Ultimate"]
+[ext_resource type="Script" path="res://src/combat/fsm/hurt_state.gd" id="s_Hurt"]
+[ext_resource type="Script" path="res://src/combat/fsm/knockdown_state.gd" id="s_Knockdown"]
+[ext_resource type="Script" path="res://src/combat/fsm/wakeup_state.gd" id="s_WakeUp"]
+[ext_resource type="Texture2D" path="res://assets/chars/shadow.png" id="sh"]
+[ext_resource type="Script" path="res://src/actors/sprite_animator.gd" id="anim"]
+
+[sub_resource type="CapsuleShape2D" id="body"]
+radius = 18.0
+height = 40.0
+
+[sub_resource type="RectangleShape2D" id="hit"]
+size = Vector2(80, 36)
+
+[sub_resource type="RectangleShape2D" id="hurt"]
+size = Vector2(40, 44)
+
+[node name="Enemy" type="CharacterBody2D"]
+y_sort_enabled = true
+script = ExtResource("1")
+collision_layer = 4
+collision_mask = 1
+
+[node name="BodyShape" type="CollisionShape2D" parent="."]
+rotation = 1.5708
+shape = SubResource("body")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+texture = ExtResource("sh")
+modulate = Color(0, 0, 0, 0.45)
+scale = Vector2(1, 0.4)
+
+[node name="VisualPivot" type="Node2D" parent="."]
+
+[node name="Body" type="Sprite2D" parent="VisualPivot"]
+script = ExtResource("anim")
+sprite_prefix = "mozu"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="VisualPivot"]
+
+[node name="CombatPivot" type="Node2D" parent="."]
+
+[node name="Hitbox" type="Area2D" parent="CombatPivot"]
+position = Vector2(50, -50)
+collision_layer = 4
+collision_mask = 8
+script = ExtResource("2")
+
+[node name="Shape" type="CollisionShape2D" parent="CombatPivot/Hitbox"]
+shape = SubResource("hit")
+
+[node name="Hurtbox" type="Area2D" parent="CombatPivot"]
+position = Vector2(0, -48)
+collision_layer = 8
+collision_mask = 4
+script = ExtResource("3")
+
+[node name="Shape" type="CollisionShape2D" parent="CombatPivot/Hurtbox"]
+shape = SubResource("hurt")
+
+[node name="StateMachine" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Idle" type="Node" parent="StateMachine"]
+script = ExtResource("s_Idle")
+
+[node name="Move" type="Node" parent="StateMachine"]
+script = ExtResource("s_Move")
+
+[node name="Run" type="Node" parent="StateMachine"]
+script = ExtResource("s_Run")
+
+[node name="Jump" type="Node" parent="StateMachine"]
+script = ExtResource("s_Jump")
+
+[node name="AttackCombo" type="Node" parent="StateMachine"]
+script = ExtResource("s_AttackCombo")
+
+[node name="GrabThrow" type="Node" parent="StateMachine"]
+script = ExtResource("s_GrabThrow")
+
+[node name="Skill" type="Node" parent="StateMachine"]
+script = ExtResource("s_Skill")
+
+[node name="Ultimate" type="Node" parent="StateMachine"]
+script = ExtResource("s_Ultimate")
+
+[node name="Hurt" type="Node" parent="StateMachine"]
+script = ExtResource("s_Hurt")
+
+[node name="Knockdown" type="Node" parent="StateMachine"]
+script = ExtResource("s_Knockdown")
+
+[node name="WakeUp" type="Node" parent="StateMachine"]
+script = ExtResource("s_WakeUp")
