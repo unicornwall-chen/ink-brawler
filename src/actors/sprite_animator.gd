@@ -6,9 +6,6 @@ extends Sprite2D
 const WARN_COLOR: Color = Color(1.75, 0.62, 0.5)
 const FREEZE_COLOR: Color = Color(0.62, 0.92, 1.35)
 const WALK_FRAMES: int = 8
-## 這幾種人形的走路圖，跨步的格子多、收腿的格子少，把收腿那格停久一點才像在走路。
-const SLOW_PASS: Array[String] = ["mozu", "mogong", "modun", "mofa", "moseng"]
-const PASS_EDGES: Array[float] = [0.20, 0.40, 0.80, 1.01]
 const HERO_WALK_STRIDE: float = 218.0      # 走完一個循環（左右各一步）前進的距離
 const HERO_RUN_STRIDE: float = 430.0
 
@@ -64,12 +61,6 @@ func _cycle(mode: String, stride: float) -> String:
 		_last_mode = mode
 		_dist = 0.0
 	var u: float = fposmod(_dist / stride, 1.0)
-	if mode == "walk" and sprite_prefix in SLOW_PASS:
-		var half: int = int(u * 2.0) % 2
-		var v: float = fposmod(u * 2.0, 1.0)
-		for i in 4:
-			if v < PASS_EDGES[i]:
-				return "walk%d" % (half * 4 + i + 1)
 	return "%s%d" % [mode, int(u * float(WALK_FRAMES)) + 1]
 
 func _track_distance() -> void:
