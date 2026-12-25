@@ -109,6 +109,8 @@ func _advance_scene() -> void:
 	Engine.set_meta("story_mode", "intro")
 	get_tree().change_scene_to_file("res://scenes/select.tscn")
 
+var _last_tap_ms: int = -1000
+
 func _input(event: InputEvent) -> void:
 	# 觸控和滑鼠會互相模擬出第二個事件，只認原始那一個，否則點一下會跳兩句
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -116,8 +118,10 @@ func _input(event: InputEvent) -> void:
 	var go: bool = false
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		go = true
-	elif event is InputEventScreenTouch and event.pressed and event.index == 0:
-		go = true
+	elif event is InputEventScreenTouch and event.pressed:
+		# iPhone 瀏覽器的手指編號不是從 0 開始，不能用編號判斷；改用時間擋掉兩指同時點
+		go = Time.get_ticks_msec() - _last_tap_ms > 150
+		_last_tap_ms = Time.get_ticks_msec()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode != KEY_ESCAPE:
 		go = true
 	if go:

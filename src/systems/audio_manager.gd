@@ -25,6 +25,7 @@ var _streams: Dictionary = {}       # id -> Array[AudioStream]
 var _last_play: Dictionary = {}     # id -> 上次播放時間
 var _clock: float = 0.0
 var _rng := RandomNumberGenerator.new()
+var _js: JavaScriptObject           # 網頁版的配樂交給 web/ink_audio.js 播放，手機才不會卡頓
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,6 +50,8 @@ func _ready() -> void:
 		s.bus = "SFX"
 		add_child(s)
 		_pool.append(s)
+	if OS.has_feature("web"):
+		_js = JavaScriptBridge.get_interface("InkAudio")
 	apply_volumes(SaveGame.music_volume, SaveGame.sfx_volume)
 
 func _exit_tree() -> void:
@@ -75,9 +78,16 @@ func apply_volumes(music: float, sfx_v: float) -> void:
 		var v: float = float(pair[1])
 		AudioServer.set_bus_mute(i, v <= 0.001)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.0001)))
+	if _js:
+		_js.setVolumes(music * music, sfx_v * sfx_v * 0.8)
 
 # ---------------- 配樂 ----------------
 func play_bgm(id: String, fade: float = 1.0) -> void:
+	if _js:
+		if id != current_bgm or id.begins_with("jingle"):
+			_js.playMusic(id, fade)
+		current_bgm = id
+		return
 	if id == current_bgm and _music[_active].playing:
 		return
 	var path: String = BGM_DIR % id
@@ -102,6 +112,10 @@ func play_bgm(id: String, fade: float = 1.0) -> void:
 		_fades[_active].tween_property(p, "volume_db", 0.0, fade).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func stop_bgm(fade: float = 0.8) -> void:
+	if _js:
+		_js.playMusic("", fade)
+		current_bgm = ""
+		return
 	_fade_out(_active, fade)
 	current_bgm = ""
 
@@ -126,6 +140,9 @@ func play_ambience(id: String) -> void:
 	if id == current_amb:
 		return
 	current_amb = id
+	if _js:
+		_js.playAmbience(id)
+		return
 	if _amb_tw and _amb_tw.is_valid():
 		_amb_tw.kill()
 	_amb_tw = create_tween()

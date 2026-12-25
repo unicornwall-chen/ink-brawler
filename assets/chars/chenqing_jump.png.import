@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/chenqing_jump.png-06c9f2afc44407e7900b84c5df8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

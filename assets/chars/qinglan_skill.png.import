@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/qinglan_skill.png-5c5ad1e2104ae6b6c7e471a4b21
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/tiebi_walk3.png-34d19b7f10d6dc33ed6c666be1119
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

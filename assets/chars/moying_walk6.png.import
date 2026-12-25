@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/moying_walk6.png-8844763de67cf53c4715c7e57a58
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

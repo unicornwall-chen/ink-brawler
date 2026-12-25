@@ -318,6 +318,8 @@ func _build_hud() -> void:
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pm: ShaderMaterial = ShaderMaterial.new()
 	pm.shader = load("res://src/shaders/ink_paper_screen.gdshader")
+	pm.set_shader_parameter("paper_tex", load("res://assets/ui/paper_tile.png"))      # 紙紋預先算好，不必每個像素即時運算
+	pm.set_shader_parameter("use_paper_tex", true)
 	paper.material = pm
 	hud.add_child(paper)
 	var c: Dictionary = GameData.current_character()

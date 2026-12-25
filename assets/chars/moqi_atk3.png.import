@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/moqi_atk3.png-603f398ae0d531001ea3ecb43b3da18
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

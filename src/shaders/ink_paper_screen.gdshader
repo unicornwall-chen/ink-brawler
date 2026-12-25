@@ -6,7 +6,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;   // 不用 mipmap，手機省下每格重建縮圖的時間
 uniform sampler2D paper_tex : repeat_enable, filter_linear;
 uniform bool use_paper_tex = false;
 

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/hongxiu_run2.png-8a0770b344b1e88e2ac1f53ed92e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

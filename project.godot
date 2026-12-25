@@ -6,6 +6,9 @@ config/name="水墨群俠傳"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.3")
 config/quit_on_go_back=false
+config/icon="res://assets/ui/icon.png"
+boot_splash/bg_color=Color(0.925, 0.902, 0.847, 1)
+boot_splash/show_image=false
 
 [autoload]
 SaveGame="*res://src/systems/save_game.gd"

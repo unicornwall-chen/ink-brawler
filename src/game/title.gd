@@ -240,6 +240,7 @@ func _ready() -> void:
 		GameData.reset_run()
 		get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	menu.add_child(coop_btn)
+	coop_btn.visible = not OS.has_feature("web")     # 瀏覽器不能開區網房間
 
 	# 難度列（純字體與水墨底韻，無任何格子外框）
 	var diff_row := HBoxContainer.new()
@@ -280,4 +281,5 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		get_tree().quit()
+		if not OS.has_feature("web"):
+			get_tree().quit()

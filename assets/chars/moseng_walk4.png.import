@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/moseng_walk4.png-7be9be1cf3ece00d0aad1c1c8913
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

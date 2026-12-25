@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>水墨群俠傳</title>
+<meta name="description" content="六俠尋硯，橫向水墨動作遊戲。手機、電腦打開就能玩。">
+<meta property="og:title" content="水墨群俠傳">
+<meta property="og:description" content="六俠尋硯，橫向水墨動作遊戲。手機、電腦打開就能玩。">
+<meta name="theme-color" content="#14140f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="水墨群俠傳">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face { font-family: InkKai; src: url(kai.woff2) format("woff2"); font-display: block; }
+html, body { margin: 0; height: 100%; background: #14140f; overflow: hidden; overscroll-behavior: none; }
+body, #canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#canvas { display: block; outline: none; }
+#cover, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: InkKai, "Kaiti TC", "BiauKai", serif; color: #17171a; }
+#cover { background: #ece6d8 url(cover.jpg) center / cover no-repeat; transition: opacity .5s; z-index: 5; }
+#cover h1 { margin: 0; font-size: min(19vh, 13vw); font-weight: normal; line-height: 1.1; text-shadow: 0 0 .25em #f3eee2, 0 0 .1em #f3eee2; }
+#cover p { margin: .5em 0 0; font-size: max(15px, min(5vh, 3.2vw)); text-shadow: 0 0 .5em #f3eee2, 0 0 .2em #f3eee2; }
+#bar { width: min(56vw, 520px); height: 8px; margin-top: 5vh; background: rgba(23, 23, 26, .22); border-radius: 4px; overflow: hidden; }
+#fill { width: 0; height: 100%; background: #b0241e; border-radius: 4px; }
+#go { display: none; margin-top: 4.5vh; padding: .42em 1.7em .5em; font: inherit; font-size: max(22px, min(8vh, 5vw)); color: #faf5e6; background: #a8231d; border: 0; border-radius: .22em; box-shadow: 0 0 0 3px rgba(250, 245, 230, .75); cursor: pointer; }
+#tip { min-height: 1.4em; }
+#turn { display: none; z-index: 9; background: #ece6d8; }
+#turn div { font-size: 26px; line-height: 1.6; }
+#turn i { display: block; width: 54px; height: 96px; margin-bottom: 30px; border: 5px solid #17171a; border-radius: 12px; animation: turn 2.2s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+@media (prefers-reduced-motion: reduce) { #turn i { animation: none; transform: rotate(90deg); } }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">這個瀏覽器不支援遊戲需要的功能。</canvas>
+<div id="cover">
+  <h1>水墨群俠傳</h1>
+  <p id="msg">載入中</p>
+  <div id="bar"><div id="fill"></div></div>
+  <button id="go" type="button">開始</button>
+  <p id="tip"></p>
+</div>
+<div id="turn"><i></i><div>請把手機轉成橫的</div></div>
+<noscript>請開啟 JavaScript 才能玩。</noscript>
+<script>
+window.INK_BUILD = "dev";   // 發佈時換成版本號，避免手機抓到舊檔
+(function () {
+  // 高解析度手機最多用 2 倍畫質，畫面夠清楚又不會太燙
+  var real = window.devicePixelRatio || 1;
+  if (real > 2) { try { Object.defineProperty(window, "devicePixelRatio", { get: function () { return 2; } }); } catch (e) {} }
+})();
+</script>
+<script src="audio/loops.js"></script>
+<script src="ink_audio.js"></script>
+<script src="$GODOT_URL"></script>
+<script>
+(function () {
+  var CFG = $GODOT_CONFIG, B = window.INK_BUILD;
+  var $ = function (id) { return document.getElementById(id); };
+  var touch = window.matchMedia("(pointer: coarse)").matches, root = document.documentElement;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var standalone = navigator.standalone || window.matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+  var started = false;
+
+  function fail(text) {
+    $("cover").style.display = "flex"; $("cover").style.opacity = 1; $("bar").style.display = "none"; $("go").style.display = "none";
+    $("msg").textContent = text;
+  }
+  function full() {
+    if (!touch || standalone || document.fullscreenElement || !root.requestFullscreen) return;
+    root.requestFullscreen({ navigationUI: "hide" }).then(function () {
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
+    }).catch(function () {});
+  }
+
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  if (typeof Engine === "undefined") { fail("載入失敗，請檢查網路後重新整理"); return; }
+  var missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) { fail("這個瀏覽器太舊，請改用新版 Chrome 或 Safari"); return; }
+
+  CFG.canvas = $("canvas");
+  CFG.onProgress = function (now, total) {
+    if (started) return;
+    var k = total > 0 ? Math.min(1, now / total) : 0;
+    $("fill").style.width = (k * 100).toFixed(1) + "%";
+    $("msg").textContent = "載入中 " + (k * 100).toFixed(0) + "%";
+  };
+  var engine = new Engine(CFG), sizes = CFG.fileSizes || {};
+  Promise.all([engine.init("index"), engine.preloadFile("index.pck?v=" + B, "index.pck", sizes["index.pck"])]).then(function () {
+    $("bar").style.display = "none"; $("msg").textContent = "六俠尋硯・橫向水墨動作";
+    $("go").style.display = "block"; $("go").focus();
+    if (isIOS && !standalone) $("tip").textContent = "想要全螢幕：點分享，再點加入主畫面";
+    $("go").addEventListener("click", function () {
+      if (started) return;
+      started = true;
+      full(); window.InkAudio.wake();
+      $("go").style.display = "none"; $("tip").textContent = ""; $("msg").textContent = "研墨中";
+      // 先讓畫面更新，再啟動遊戲
+      setTimeout(function () {
+        engine.start({ args: ["--main-pack", "index.pck"] }).then(function () {
+          setTimeout(function () { $("cover").style.opacity = 0; setTimeout(function () { $("cover").style.display = "none"; }, 520); }, 250);
+          CFG.canvas.focus();
+          document.addEventListener("touchend", full);     // 不小心跳出全螢幕，下次碰螢幕就回來
+        }, function (e) { console.error(e); fail("啟動失敗，請重新整理再試一次"); });
+      }, 60);
+    });
+  }, function (e) { console.error(e); fail("載入失敗，請檢查網路後重新整理"); });
+})();
+</script>
+</body>
+</html>
