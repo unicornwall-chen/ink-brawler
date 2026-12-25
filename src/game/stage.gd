@@ -99,6 +99,7 @@ var pause_panel: SettingsPanel
 var mobile_hud: MobileHUD
 var item_label: Label
 var _right_hud: Array[Control] = []      # 靠右對齊的 HUD，寬螢幕時跟著右移
+var _left_hud: Array = []
 var _center_hud: Array[Control] = []
 var _hud_base: Dictionary = {}
 var _boss_actor: Enemy25D
@@ -363,6 +364,7 @@ func _build_hud() -> void:
 	paper.material = pm
 	hud.add_child(paper)
 	var c: Dictionary = GameData.current_character()
+	var extra_left: Array = []
 	# 左上角角色資訊墨底
 	var hud_bg := Panel.new()
 	hud_bg.position = Vector2(20, 14)
@@ -395,11 +397,12 @@ func _build_hud() -> void:
 	_qi_mark.position = Vector2(378.0 * HeroKit.skill_cost(player.hero_id) / 100.0, 0)
 	hud_qi.add_child(_qi_mark)
 	if Weather.raining():
-		var tip: Label = UiKit.styled_label("雨天　地滑・積水減速・雷擊導電", 32, Color(0.80, 0.90, 1.0), Color(0.05, 0.05, 0.07, 0.95), 6, false)
+		var tip: Label = UiKit.styled_label("雨天　地滑・積水減速・雷擊導電", 36, Color(0.86, 0.94, 1.0), Color(0.05, 0.05, 0.07, 0.98), 10, false)
 		tip.position = Vector2(30, 192)
 		hud.add_child(tip)
+		extra_left.append(tip)
 	_toast_lbl = UiKit.styled_label("", 34, Color(0.98, 0.94, 0.82), Color(0.05, 0.05, 0.07, 0.95), 7, false)
-	_toast_lbl.position = Vector2(30, 232)
+	_toast_lbl.position = Vector2(30, 240)
 	hud.add_child(_toast_lbl)
 	# 雙人連線時顯示 2P 隊友血條
 	if ally_player != null:
@@ -414,6 +417,7 @@ func _build_hud() -> void:
 		hud_p2_hp = _bar(Vector2(658, 60), Color(0.24, 0.68, 0.36))
 		hud_p2_hp.size = Vector2(324, 24)
 		hud.add_child(hud_p2_hp)
+		extra_left.append_array([p2_bg, p2_lbl, hud_p2_hp])
 	# 右上角關卡名與區域進度墨底
 	var stage_bg := Panel.new()
 	stage_bg.position = Vector2(1370, 16)
@@ -479,19 +483,28 @@ func _build_hud() -> void:
 		pause_btn.draw_rect(Rect2(40, 20, 10, 32), Color(0.98, 0.95, 0.88)))
 	pause_btn.pressed.connect(open_pause)
 	top.add_child(pause_btn)
+	_left_hud = [hud_bg, portrait, hud_label, hud_hp, hud_qi, hud_ult, _toast_lbl]
+	_left_hud.append_array(extra_left)
 	_right_hud = [stage_bg, stage_name_lbl, go_label, pause_btn]
 	_center_hud = [continue_label, banner, boss_bar]
-	for h in _right_hud + _center_hud:
+	for h in _left_hud + _right_hud + _center_hud:
 		_hud_base[h] = h.position
 	_layout_hud()
 	get_viewport().size_changed.connect(_layout_hud)
+	SafeArea.changed.connect(_layout_hud)
 
 func _layout_hud() -> void:
 	var extra: Vector2 = get_viewport_rect().size - Vector2(1920, 1080)
+	# 有瀏海或圓角時，左右兩側的資訊往內讓開；上緣一起往下
+	var in_l: float = maxf(0.0, SafeArea.left - 12.0)
+	var in_r: float = maxf(0.0, SafeArea.right - 12.0)
+	var in_t: float = maxf(0.0, SafeArea.top - 8.0)
+	for h in _left_hud:
+		h.position = (_hud_base[h] as Vector2) + Vector2(in_l, in_t)
 	for h in _right_hud:
-		h.position.x = (_hud_base[h] as Vector2).x + extra.x
+		h.position = (_hud_base[h] as Vector2) + Vector2(extra.x - in_r, in_t)
 	for h in _center_hud:
-		h.position = (_hud_base[h] as Vector2) + Vector2(extra.x * 0.5, extra.y * (0.0 if h == boss_bar else 0.5))
+		h.position = (_hud_base[h] as Vector2) + Vector2(extra.x * 0.5, in_t if h == boss_bar else extra.y * 0.5)
 
 # ---------------- 暫停 ----------------
 func open_pause() -> void:
@@ -707,7 +720,7 @@ func _process(delta: float) -> void:
 	if hud_p2_hp and ally_player and is_instance_valid(ally_player):
 		hud_p2_hp.value = 100.0 * ally_player.hp / ally_player.max_hp
 	if go_label.visible:
-		go_label.position.x = get_viewport_rect().size.x - 470.0 + sin(Time.get_ticks_msec() / 150.0) * 20.0
+		go_label.position.x = get_viewport_rect().size.x - 470.0 - SafeArea.right + sin(Time.get_ticks_msec() / 150.0) * 20.0
 		if player.global_position.x > STAGE_W * float(zone_index) + 200.0:
 			go_label.visible = false
 	if not player.alive:

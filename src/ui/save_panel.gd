@@ -117,7 +117,7 @@ func _make_row(slot: String) -> PanelContainer:
 			if c["id"] == s["hero"]:
 				hero = c["name"]
 		var mins: int = int(s["play_sec"]) / 60
-		texts.add_child(UiKit.label("%s・%s・%d 分・玩了 %d 分鐘・%s" % [hero, DIFF_NAMES.get(s["difficulty"], ""), int(s["score"]), mins, String(s["saved_at"]).replace("T", " ")], 28, Color(0.36, 0.33, 0.30)))
+		texts.add_child(UiKit.label("%s・%s・%d 分・玩了 %d 分鐘・%s" % [hero, DIFF_NAMES.get(s["difficulty"], ""), int(s["score"]), mins, String(s["saved_at"]).replace("T", " ")], 32, Color(0.36, 0.33, 0.30)))
 	if can_save and slot != SaveGame.AUTO:
 		_small(row, "存入", 150, func() -> void: _try_save(slot))
 	var lb: Button = _small(row, "讀取", 150, func() -> void: _try_load(slot))

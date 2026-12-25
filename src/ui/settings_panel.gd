@@ -55,7 +55,7 @@ func _ready() -> void:
 		_button(box, "重新挑戰本關", func() -> void: restart_requested.emit())
 		_button(box, "回到標題", func() -> void: quit_requested.emit())
 	else:
-		var credit: Label = UiKit.label("配樂音色：FluidR3 GM（CC BY 3.0）　語音：Kokoro TTS（Apache 2.0）", 26, Color(0.35, 0.33, 0.30))
+		var credit: Label = UiKit.label("配樂音色：FluidR3 GM（CC BY 3.0）　語音：Kokoro TTS（Apache 2.0）", 28, Color(0.35, 0.33, 0.30))
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(credit)
 	ok.grab_focus()

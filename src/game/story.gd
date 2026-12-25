@@ -8,6 +8,11 @@ var speaker: Label
 var text: Label
 var heading: Label
 var portrait: TextureRect
+var panel: Panel
+var hint: Label
+var _full_art: bool = true
+var _floor_y: float = 750.0       # 對話框上緣，立繪站在這條線上
+var _left_x: float = 70.0
 
 func _ready() -> void:
 	UiKit.center_design(self)
@@ -35,8 +40,7 @@ func _ready() -> void:
 	bg.modulate = Color(1, 1, 1, 0.7)
 	add_child(bg)
 	UiKit.cover_viewport(bg)
-	heading = UiKit.label("序章" if mode == "prologue" else String(GameData.stages[si]["name"]), 56)
-	heading.position = Vector2(80, 50)
+	heading = UiKit.styled_label("序章" if mode == "prologue" else String(GameData.stages[si]["name"]), 60, Color(0.08, 0.08, 0.10), Color(0.97, 0.95, 0.90, 0.95), 9, true)
 	add_child(heading)
 	portrait = TextureRect.new()
 	portrait.name = "Portrait"
@@ -44,28 +48,50 @@ func _ready() -> void:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(portrait)
-	var panel: Panel = Panel.new()
+	panel = Panel.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.96, 0.94, 0.88, 0.92)
+	sb.bg_color = Color(0.96, 0.94, 0.88, 0.97)
 	sb.border_color = Color(0.2, 0.2, 0.22)
 	sb.set_border_width_all(4)
 	sb.set_corner_radius_all(12)
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(100, 760)
-	panel.size = Vector2(1720, 270)
 	add_child(panel)
-	speaker = UiKit.label("", 44, Color(0.45, 0.12, 0.1))
-	speaker.position = Vector2(140, 780)
+	speaker = UiKit.label("", 48, Color(0.45, 0.12, 0.1))
 	add_child(speaker)
-	text = UiKit.label("", 46)
-	text.position = Vector2(140, 860)
-	text.size = Vector2(1640, 150)
+	text = UiKit.label("", 52)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(text)
-	var hint: Label = UiKit.label("點擊畫面繼續 ▼", 30, Color(0.3, 0.3, 0.3))
-	hint.position = Vector2(1560, 970)
+	hint = UiKit.label("點擊畫面繼續 ▼", 36, Color(0.3, 0.3, 0.3))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(hint)
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+	SafeArea.changed.connect(_layout)
 	_show()
+
+func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_layout):
+		get_viewport().size_changed.disconnect(_layout)
+
+## 對話框貼著螢幕下緣、撐滿寬度，並讓開瀏海與手勢列。
+func _layout() -> void:
+	var vp: Vector2 = get_viewport_rect().size
+	var o: Vector2 = (vp - Vector2(1920, 1080)) * 0.5      # 設計座標與螢幕座標的差
+	var side: float = maxf(70.0, maxf(SafeArea.left, SafeArea.right) + 24.0)
+	var w: float = minf(vp.x - side * 2.0, 2200.0)
+	var x: float = (vp.x - w) * 0.5
+	var y: float = vp.y - maxf(40.0, SafeArea.bottom + 14.0) - 290.0
+	heading.position = Vector2(maxf(side, 40.0), maxf(36.0, SafeArea.top + 10.0)) - o
+	panel.position = Vector2(x, y) - o
+	panel.size = Vector2(w, 290)
+	speaker.position = Vector2(x + 44.0, y + 18.0) - o
+	text.position = Vector2(x + 44.0, y + 96.0) - o
+	text.size = Vector2(w - 88.0, 140)
+	hint.position = Vector2(x + w - 440.0, y + 232.0) - o
+	hint.size = Vector2(400, 48)
+	_floor_y = y - o.y
+	_left_x = x - o.x
+	_place_portrait()
 
 func get_meta_mode() -> String:
 	if Engine.has_meta("story_mode"):
@@ -88,12 +114,12 @@ func _show_portrait(who: String) -> void:
 	if not portrait.visible:
 		return
 	portrait.texture = load(path)
-	if path.ends_with("_full.png"):
-		portrait.position = Vector2(120, 130)
-		portrait.size = Vector2(720, 960)
-	else:
-		portrait.position = Vector2(120, 90)
-		portrait.size = Vector2(720, 720)
+	_full_art = path.ends_with("_full.png")
+	_place_portrait()
+
+func _place_portrait() -> void:
+	portrait.size = Vector2(720, 960) if _full_art else Vector2(720, 720)
+	portrait.position = Vector2(_left_x + 20.0, _floor_y - (630.0 if _full_art else 670.0))
 
 func _advance_scene() -> void:
 	var mode: String = get_meta_mode()

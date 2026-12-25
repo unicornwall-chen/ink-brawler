@@ -63,6 +63,7 @@ jobs:
           $GODOT --headless --path . --quit-after 200 > check.log 2>&1 || true
           timeout 600 $GODOT --headless --fixed-fps 60 --path . res://tests/run.tscn -- moves >> check.log 2>&1 || true
           timeout 200 $GODOT --headless --path . res://tests/run.tscn -- v04 >> check.log 2>&1 || true
+          timeout 200 $GODOT --headless --path . res://tests/run.tscn -- fit >> check.log 2>&1 || true
           grep -E "FAIL|RESULT" check.log || true
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" check.log; then
             echo "::error::Godot 回報程式錯誤，停止發佈"; exit 1

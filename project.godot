@@ -12,6 +12,7 @@ boot_splash/show_image=false
 
 [autoload]
 SaveGame="*res://src/systems/save_game.gd"
+SafeArea="*res://src/systems/safe_area.gd"
 AudioManager="*res://src/systems/audio_manager.gd"
 AIManager="*res://src/systems/ai_manager.gd"
 ContinueSystem="*res://src/systems/continue_system.gd"

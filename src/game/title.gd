@@ -242,6 +242,7 @@ func _ready() -> void:
 	add_child(_set_btn)
 	_pin_corner()
 	get_viewport().size_changed.connect(_pin_corner)
+	SafeArea.changed.connect(_pin_corner)
 	first.grab_focus()
 
 var _set_btn: InkBrushButton
@@ -252,7 +253,7 @@ func _exit_tree() -> void:
 
 func _pin_corner() -> void:
 	var vp: Vector2 = get_viewport_rect().size
-	_set_btn.position = Vector2(960.0 + vp.x * 0.5 - 190.0, 540.0 - vp.y * 0.5 + 30.0)
+	_set_btn.position = Vector2(960.0 + vp.x * 0.5 - 170.0 - maxf(20.0, SafeArea.right), 540.0 - vp.y * 0.5 + maxf(30.0, SafeArea.top))
 
 func _centered(l: Label, y: float, h: float) -> Label:
 	l.position = Vector2(0, y)

@@ -53,6 +53,7 @@ func _ready() -> void:
 	touch_area.gui_input.connect(_on_touch_area_input)
 	_layout_buttons()
 	get_viewport().size_changed.connect(_layout_buttons)
+	SafeArea.changed.connect(_layout_buttons)
 	for action: StringName in ACTIONS:
 		var btn: TouchScreenButton = _button_for(action)
 		if btn == null:
@@ -62,12 +63,12 @@ func _ready() -> void:
 		btn.released.connect(_on_button_released.bind(action))
 
 
-## 按鈕靠右下角擺，畫面因 expand 變寬時仍貼著右邊。
+## 按鈕靠右下角擺，畫面因 expand 變寬時仍貼著右邊；有瀏海或手勢列時往內讓開。
 func _layout_buttons() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var offsets: Dictionary = {
 		&"attack": Vector2(-255, -270),
-		&"jump": Vector2(-480, -195),
+		&"jump": Vector2(-485, -218),
 		&"skill": Vector2(-435, -420),
 		&"item": Vector2(-240, -510),
 		&"ultimate": Vector2(-480, -652),
@@ -75,7 +76,7 @@ func _layout_buttons() -> void:
 	for action: StringName in ACTIONS:
 		var btn: TouchScreenButton = _button_for(action)
 		if btn != null:
-			btn.position = vp + (offsets[action] as Vector2)
+			btn.position = vp + (offsets[action] as Vector2) - Vector2(maxf(0.0, SafeArea.right - 10.0), maxf(0.0, SafeArea.bottom - 20.0))
 
 
 func _button_for(action: StringName) -> TouchScreenButton:

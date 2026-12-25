@@ -112,16 +112,16 @@ func _ready() -> void:
 
 	# 左右切換箭頭
 	var prev_btn: Button = UiKit.button("◀", 38)
-	prev_btn.custom_minimum_size = Vector2(68, 108)
-	prev_btn.size = Vector2(68, 108)
-	prev_btn.position = Vector2(22, 480)
+	prev_btn.custom_minimum_size = Vector2(92, 140)
+	prev_btn.size = Vector2(92, 140)
+	prev_btn.position = Vector2(16, 464)
 	prev_btn.pressed.connect(func() -> void: _step(-1))
 	add_child(prev_btn)
 
 	var next_btn: Button = UiKit.button("▶", 38)
-	next_btn.custom_minimum_size = Vector2(68, 108)
-	next_btn.size = Vector2(68, 108)
-	next_btn.position = Vector2(1830, 480)
+	next_btn.custom_minimum_size = Vector2(92, 140)
+	next_btn.size = Vector2(92, 140)
+	next_btn.position = Vector2(1812, 464)
 	next_btn.pressed.connect(func() -> void: _step(1))
 	add_child(next_btn)
 
@@ -136,9 +136,9 @@ func _ready() -> void:
 	_title_lbl.size = Vector2(760, 56)
 	add_child(_title_lbl)
 
-	_desc_lbl = UiKit.styled_label("", 34, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 5, false)
-	_desc_lbl.position = Vector2(996, 312)
-	_desc_lbl.size = Vector2(760, 118)
+	_desc_lbl = UiKit.styled_label("", 38, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 5, false)
+	_desc_lbl.position = Vector2(996, 300)
+	_desc_lbl.size = Vector2(800, 140)
 	_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_desc_lbl)
 
@@ -146,9 +146,9 @@ func _ready() -> void:
 	_atk_bar = _stat_row("攻勢", 525, Color(0.18, 0.18, 0.22))
 	_spd_bar = _stat_row("身法", 595, Color(0.15, 0.42, 0.58))
 
-	_skills_lbl = UiKit.styled_label("", 32, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 5, false)
+	_skills_lbl = UiKit.styled_label("", 38, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 5, false)
 	_skills_lbl.position = Vector2(996, 678)
-	_skills_lbl.size = Vector2(760, 90)
+	_skills_lbl.size = Vector2(820, 90)
 	add_child(_skills_lbl)
 
 	var ok: Button = UiKit.button("以此俠士出戰", 40)
@@ -161,14 +161,14 @@ func _ready() -> void:
 
 	# 底部橫向俠士切換列
 	var tab_row := HBoxContainer.new()
-	tab_row.position = Vector2(990, 935)
+	tab_row.position = Vector2(990, 924)
 	tab_row.size = Vector2(820, 74)
 	tab_row.add_theme_constant_override("separation", 14)
 	add_child(tab_row)
 	for i in GameData.characters.size():
 		var c: Dictionary = GameData.characters[i]
-		var tb: Button = UiKit.button(String(c["name"]), 30)
-		tb.custom_minimum_size = Vector2(124, 66)
+		var tb: Button = UiKit.button(String(c["name"]), 38)
+		tb.custom_minimum_size = Vector2(124, 84)
 		var idx: int = i
 		tb.pressed.connect(func() -> void:
 			cursor = idx
@@ -180,8 +180,8 @@ func _ready() -> void:
 	_refresh(false)
 
 func _stat_row(title_txt: String, y: float, col: Color) -> ProgressBar:
-	var l: Label = UiKit.styled_label(title_txt, 32, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 5, false)
-	l.position = Vector2(996, y - 4)
+	var l: Label = UiKit.styled_label(title_txt, 38, Color(0.12, 0.12, 0.14), Color(0.98, 0.96, 0.91, 0.95), 8, false)
+	l.position = Vector2(996, y - 8)
 	add_child(l)
 	var p := ProgressBar.new()
 	p.position = Vector2(1100, y + 4)

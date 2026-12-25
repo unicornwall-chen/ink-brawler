@@ -18,6 +18,13 @@ var _shake_decay: float = 40.0
 func _ready() -> void:
 	CombatResolver.camera_shake_callback = shake
 	make_current()
+	_fit_height()
+	get_viewport().size_changed.connect(_fit_height)
+
+## 平板、摺疊機的畫面比較高：把戰場放大到剛好鋪滿上下，不留空白。
+func _fit_height() -> void:
+	var k: float = maxf(1.0, get_viewport_rect().size.y / 1080.0)
+	zoom = Vector2(k, k)
 
 func _process(delta: float) -> void:
 	var players: Array[Player25D] = _alive_players()
