@@ -83,11 +83,15 @@ func _fire() -> void:
 			Fx.splat(p, global_position, 34.0, Color(0.09, 0.06, 0.13, 0.95), r / 115.0, 0.45)
 			Fx.ground_ring(p, global_position, r, Color(0.25, 0.10, 0.35, 0.8), 0.35)
 			AudioManager.sfx("ink_die", -4.0, 0.8)
-	for t in CombatArea.targets(get_tree(), team, global_position, facing, 0.0, skill):
+	var hit_list: Array = CombatArea.targets(get_tree(), team, global_position, facing, 0.0, skill)
+	var k: float = dmg_scale * (Weather.thunder_scale() if style == "thunder" else 1.0)
+	for t in hit_list:
 		var dir: int = 1 if t.global_position.x >= global_position.x else -1
 		if skill.shape == SkillData.Shape.BOX and not skill.radial:
 			dir = facing
-		CombatResolver.resolve_hit(from, t, skill, dir, dmg_scale, false)
+		CombatResolver.resolve_hit(from, t, skill, dir, k, false)
+	if style == "thunder" and team == Actor25D.Team.PLAYER:
+		Weather.conduct(from, global_position, skill, k, hit_list)
 
 func _draw() -> void:
 	if _fired and not mark_only:

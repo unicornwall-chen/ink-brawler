@@ -121,12 +121,16 @@ func try_skill() -> bool:
 	if p == null:
 		return false
 	if actor.qi < HeroKit.skill_cost(p.hero_id):
+		p.charge_denied.emit(&"skill")
 		return false
 	transition_to("Skill")
 	return true
 
 func try_ultimate() -> bool:
-	if not (actor is Player25D) or actor.qi < actor.max_qi:
+	if not (actor is Player25D):
+		return false
+	if actor.ult < 100.0:
+		(actor as Player25D).charge_denied.emit(&"ultimate")
 		return false
 	transition_to("Ultimate")
 	return true

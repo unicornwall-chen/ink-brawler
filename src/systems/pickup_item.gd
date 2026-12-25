@@ -1,10 +1,13 @@
 class_name PickupItem
 extends Area2D
-## 場上道具。從可破壞物件或菁英敵人身上以拋物線彈出（用 z_height 表現），落地後碰到就拾取。
+## 場上道具。從可破壞物件或菁英敵人身上以拋物線彈出（用 z_height 表現），走到旁邊就會撿起。
 
 signal picked_up(item: ItemData, player: Player25D)
 
 const GLYPHS: Dictionary = {ItemData.Treasure.INVINCIBLE: "護", ItemData.Treasure.HASTE: "疾", ItemData.Treasure.FREEZE_ALL: "冰"}
+
+const PICK_RADIUS: float = 92.0
+const MAGNET_RADIUS: float = 210.0
 
 @export var data: ItemData
 var z_height: float = 0.0
@@ -13,6 +16,7 @@ var ground_velocity: Vector2 = Vector2.ZERO
 var landed: bool = false
 var lifetime: float = 30.0
 var _t: float = 0.0
+var _full_told: float = -10.0
 
 static func create(item: ItemData) -> PickupItem:
 	var p := PickupItem.new()
@@ -50,16 +54,34 @@ func _physics_process(delta: float) -> void:
 				z_velocity = 0.0
 				ground_velocity = Vector2.ZERO
 				landed = true
-	else:
-		for b in get_overlapping_bodies():
-			if _try_pick(b as Player25D):
-				return
+	# 走到旁邊就撿：靠近時道具會自己飛過來，不用踩準，也不用等它停穩
+	if _t > 0.25:
+		for n in get_tree().get_nodes_in_group("players"):
+			var p: Player25D = n as Player25D
+			if p == null or not p.alive:
+				continue
+			var d: Vector2 = p.global_position - global_position
+			d.y *= 1.6
+			if d.length() < PICK_RADIUS:
+				if _try_pick(p):
+					return
+			elif d.length() < MAGNET_RADIUS and landed and _can_take(p):
+				global_position = global_position.move_toward(p.global_position, 520.0 * delta)
 	queue_redraw()
 
+func _can_take(p: Player25D) -> bool:
+	return data != null and (data.kind != ItemData.Kind.TREASURE or p.treasures.size() < 2)
+
 func _try_pick(p: Player25D) -> bool:
-	if p == null or data == null or not p.alive or not data.apply_pickup(p):
+	if not _can_take(p):
+		if _t - _full_told > 1.5:
+			_full_told = _t
+			Fx.label(Fx.parent_of(p), p.global_position, 280.0, "法寶已滿，先用掉一件", Color(1.0, 0.85, 0.6), 38)
+		return false
+	if not data.apply_pickup(p):
 		return false
 	AudioManager.sfx("pickup")
+	Fx.label(Fx.parent_of(p), p.global_position, 280.0, "撿到 " + data.item_name, Color(1.0, 0.92, 0.6), 44)
 	picked_up.emit(data, p)
 	queue_free()
 	return true

@@ -92,6 +92,7 @@ func _test_heroes() -> void:
 		for o in [Vector2(150, 0), Vector2(260, 60), Vector2(330, -70)]:
 			targets.append(await _dummy(o.x, o.y))
 		p.qi = 100.0
+		p.ult = 100.0
 		p.press_action(&"skill")
 		if id == "moying":      # 傘舞要被打才會反擊
 			await frames(8)
@@ -111,6 +112,7 @@ func _test_heroes() -> void:
 		for o in [Vector2(150, 0), Vector2(-260, 90), Vector2(330, -120), Vector2(-420, -60)]:
 			targets.append(await _dummy(o.x, o.y))
 		p.qi = 100.0
+		p.ult = 100.0
 		p.press_action(&"ultimate")
 		await frames(3)
 		check(p.state_machine.current_name() == "Ultimate", id + " 進入奧義")

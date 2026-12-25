@@ -28,7 +28,11 @@ static func resolve_hit(attacker: Actor25D, target: Actor25D, skill: SkillData, 
 	if attacker:
 		if self_stop:
 			attacker.apply_hitstop(mini(skill.hitstop_ms, 90))   # 近身命中才會雙方一起頓
-		attacker.add_qi(4.0 if skill.kind == SkillData.Kind.NORMAL else 1.0)
+		attacker.add_qi(5.0 if skill.kind == SkillData.Kind.NORMAL else 1.0)
+		if skill.kind != SkillData.Kind.ULTIMATE:
+			attacker.add_ult(3.0 if skill.kind == SkillData.Kind.NORMAL else 1.6)
+			if died:
+				attacker.add_ult(3.0)
 	target.apply_hitstop(skill.hitstop_ms)
 	Fx.hit_spark(target, skill, d)
 	if skill.shake > 0.0:

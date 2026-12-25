@@ -245,6 +245,7 @@ func _refresh(animate: bool) -> void:
 		sb.set_corner_radius_all(8)
 		_tabs[i].add_theme_stylebox_override("normal", sb)
 	if animate:
+		AudioManager.voice(null, cid + "_pick", 1.2, true)
 		if _slide_tw and _slide_tw.is_valid():
 			_slide_tw.kill()
 		_hero_img.position.x = 65.0
@@ -285,6 +286,7 @@ func _confirm() -> void:
 	if is_queued_for_deletion() or not is_inside_tree():
 		return
 	GameData.selected = cursor
+	AudioManager.voice(null, String(GameData.characters[cursor]["id"]) + "_pick", 1.2)
 	Engine.set_meta("story_mode", "intro")
 	get_tree().change_scene_to_file("res://scenes/story.tscn")
 

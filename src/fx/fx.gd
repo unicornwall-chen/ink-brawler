@@ -12,7 +12,7 @@ static func tx(name: String) -> Texture2D:
 
 ## 進關前先全部載入，避免第一次放大招時卡頓。
 static func warm() -> void:
-	for n in ["array", "arrow", "bell", "crescent", "crescent_thin", "crescent_full", "drop", "fan", "feather", "glow", "petal", "ring", "rock", "splat1", "splat2", "splat3", "stroke", "sword", "talisman", "tornado", "wave"]:
+	for n in ["array", "arrow", "bell", "puddle1", "puddle2", "puddle3", "crescent", "crescent_thin", "crescent_full", "drop", "fan", "feather", "glow", "petal", "ring", "rock", "splat1", "splat2", "splat3", "stroke", "sword", "talisman", "tornado", "wave"]:
 		tx(n)
 
 const INK: Color = Color(0.09, 0.09, 0.12)

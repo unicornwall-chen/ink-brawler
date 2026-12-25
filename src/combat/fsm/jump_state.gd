@@ -39,6 +39,7 @@ func handle_action(action: StringName) -> bool:
 		_style = String(s.fx.get("air", ""))
 		if actor is Player25D:
 			AudioManager.sfx("swing_" + (actor as Player25D).hero_id)
+			AudioManager.voice(actor, (actor as Player25D).hero_id + "_atk", 0.6)
 		match _style:
 			"plunge":
 				actor.z_velocity = -1300.0

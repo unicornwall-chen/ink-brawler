@@ -62,6 +62,7 @@ jobs:
           # 實際啟動並把六俠與所有敵人的招式都放一遍，有錯就停止發佈（壞掉的版本不會上架）
           $GODOT --headless --path . --quit-after 200 > check.log 2>&1 || true
           timeout 600 $GODOT --headless --fixed-fps 60 --path . res://tests/run.tscn -- moves >> check.log 2>&1 || true
+          timeout 200 $GODOT --headless --path . res://tests/run.tscn -- v04 >> check.log 2>&1 || true
           grep -E "FAIL|RESULT" check.log || true
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" check.log; then
             echo "::error::Godot 回報程式錯誤，停止發佈"; exit 1

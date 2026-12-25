@@ -5,6 +5,9 @@ extends Actor25D
 @export var player_index: int = 0
 @export var use_keyboard: bool = true
 
+signal charge_denied(action: StringName)     # 氣力或墨意不足時按了絕技、奧義
+
+const QI_REGEN: float = 2.5
 const DOUBLE_TAP_WINDOW: float = 0.28
 
 var hero_id: String = "qinglan"
@@ -25,12 +28,15 @@ func _ready() -> void:
 	add_to_group("players")
 	landed.connect(func(_impact: float) -> void: AudioManager.sfx("land"))
 	damaged.connect(_on_hurt)
+	died.connect(func(_a: Actor25D) -> void: AudioManager.voice(self, hero_id + "_down", 2.0, true))
 	setup_hero(hero_id)
 
 ## 受擊後短暫無敵。平面戰場會被四面包圍，沒有這段空檔會被連到死。
 func _on_hurt(_amount: float, _s: SkillData, _by: Actor25D) -> void:
-	if alive:
+	if alive and hp > 0.0:
 		set_invuln(&"hurt", true, 0.6)
+		add_ult(6.0)
+		AudioManager.voice(self, hero_id + "_hurt", 0.5, true)
 
 ## 換上某位俠客的整套招式。
 func setup_hero(id: String) -> void:
@@ -75,6 +81,8 @@ func _reflect_nearby() -> void:
 
 func _physics_process(delta: float) -> void:
 	grab_cooldown = maxf(0.0, grab_cooldown - delta)
+	if alive:
+		add_qi(QI_REGEN * delta)
 	if use_keyboard:
 		_read_input(delta)
 	super._physics_process(delta)
@@ -138,6 +146,14 @@ func press_action(action: StringName) -> void:
 		use_treasure()
 		return
 	if state_machine:
+		var st: String = state_machine.current_name()
+		# 充能夠了就能隨時放：奧義可以打斷出招、跳躍和受擊；絕技可以打斷普攻
+		if action == &"ultimate" and ult >= 100.0 and st in ["AttackCombo", "Hurt", "Jump", "Skill", "GrabThrow"]:
+			state_machine.transition_to("Ultimate")
+			return
+		if action == &"skill" and st == "AttackCombo" and qi >= HeroKit.skill_cost(hero_id):
+			state_machine.transition_to("Skill")
+			return
 		state_machine.input_action(action)
 
 var treasures: Array = []

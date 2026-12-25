@@ -15,6 +15,7 @@ func enter(_msg: Dictionary = {}) -> void:
 	actor.qi = maxf(0.0, actor.qi - HeroKit.skill_cost(p.hero_id))
 	move = HeroKit.make_skill(p)
 	AudioManager.sfx("skill", -2.0)
+	AudioManager.voice(p, p.hero_id + "_skill", 1.0, true, 1.5)
 	move.start()
 	Fx.label(Fx.parent_of(actor), actor.global_position, 290.0 + actor.z_height, move.move_name, Fx.HERO_COLOR.get(p.hero_id, Color.WHITE).lightened(0.72), 48)
 

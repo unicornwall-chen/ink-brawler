@@ -26,6 +26,8 @@ func _physics_process(delta: float) -> void:
 			e.slow(0.35, 0.6)
 			if randf() < 0.4:
 				Fx.bolt(get_parent(), e.global_position, Color(1, 0.85, 0.35), 5.0)
+				if randf() < 0.5:
+					Weather.conduct(owner_player, e.global_position, s, owner_player.damage_scale, [e])
 	if _t >= DURATION:
 		var b: SkillData = SkillData.make({"base_damage": 44.0, "radius": RADIUS + 60.0, "radial": true, "z_reach": 600.0, "knockback": Vector3(360, 0, 520), "hitstop_ms": 120, "poise_damage": 50.0, "causes_knockdown": true, "guard_break": true, "shake": 18.0, "kind": SkillData.Kind.ULTIMATE, "fx": {"color": Color(1, 0.82, 0.3)}})
 		CombatArea.strike(owner_player, global_position, b)

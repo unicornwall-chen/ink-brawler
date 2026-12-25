@@ -37,6 +37,8 @@ var selected: int = 0
 var stage_index: int = 0
 var difficulty_path: String = "res://src/resources/difficulties/normal.tres"
 var score: int = 0
+var play_sec: float = 0.0           # 這一輪玩了多久（只算關卡內）
+var resume: Dictionary = {}         # 讀取關卡途中的存檔時，stage.gd 進場會用它還原，用完就清空
 
 func current_character() -> Dictionary:
 	return characters[selected]
@@ -44,6 +46,8 @@ func current_character() -> Dictionary:
 func reset_run() -> void:
 	stage_index = 0
 	score = 0
+	play_sec = 0.0
+	resume = {}
 
 func hero_name() -> String:
 	return String(current_character()["name"])

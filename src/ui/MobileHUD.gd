@@ -70,7 +70,7 @@ func _layout_buttons() -> void:
 		&"jump": Vector2(-480, -195),
 		&"skill": Vector2(-435, -420),
 		&"item": Vector2(-240, -510),
-		&"ultimate": Vector2(-480, -630),
+		&"ultimate": Vector2(-480, -652),
 	}
 	for action: StringName in ACTIONS:
 		var btn: TouchScreenButton = _button_for(action)

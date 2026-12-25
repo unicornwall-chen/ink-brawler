@@ -27,7 +27,10 @@ enum Team { PLAYER, ENEMY }
 
 var hp: float = 100.0
 var poise: float = 30.0
-var qi: float = 0.0
+var qi: float = 0.0                 # 氣力：放絕技用
+var _slide: Vector2 = Vector2.ZERO  # 雨天地滑用的實際速度
+var _wade_dist: float = 0.0
+var ult: float = 0.0                # 墨意：0～100，滿了才能放奧義，不會被絕技用掉
 var z_height: float = 0.0
 var z_velocity: float = 0.0
 var facing: int = 1
@@ -185,7 +188,18 @@ func _apply_motion(delta: float) -> void:
 	if FloorPlane.enabled:
 		desired.y *= FloorPlane.DEPTH_SPEED
 	# 不管有沒有推搖桿，擊退速度都要衰減；否則逆著擊退方向走會永遠被往後帶
-	ground_velocity = ground_velocity.move_toward(Vector2.ZERO, ground_friction * delta)
+	var wet: bool = Weather.raining() and is_on_ground()
+	ground_velocity = ground_velocity.move_toward(Vector2.ZERO, ground_friction * (Weather.WET_FRICTION if wet and airborne_or_hurt() else 1.0) * delta)
+	if wet:
+		var in_water: bool = not Weather.puddle_at(global_position).is_empty()
+		if in_water:
+			desired *= Weather.PUDDLE_SPEED
+			_wade(desired.length() * delta)
+		# 地滑：速度慢慢追上想走的方向，停下來時會多滑一段
+		_slide = _slide.move_toward(desired, Weather.SLIDE_ACCEL * (2.0 if in_water else 1.0) * delta)
+		desired = _slide
+	else:
+		_slide = desired
 	velocity = desired + ground_velocity
 	move_and_slide()
 
@@ -204,6 +218,19 @@ func _apply_motion(delta: float) -> void:
 				airborne_from_hit = false
 			landed.emit(impact)
 
+
+func airborne_or_hurt() -> bool:
+	return state_machine != null and state_machine.current_name() in ["Hurt", "Knockdown"]
+
+## 涉水：每走一段距離濺一次水花。
+func _wade(dist: float) -> void:
+	_wade_dist += dist
+	if _wade_dist < 85.0:
+		return
+	_wade_dist = 0.0
+	Weather.current.add_ring(global_position, 2.6)
+	Fx.burst(Fx.parent_of(self), "drop", global_position, 12.0, 5, Color(0.75, 0.80, 0.86, 0.85), 260.0, 0.32, 0.10)
+	AudioManager.sfx("splash", -5.0 if self is Player25D else -12.0)
 
 func _update_visuals() -> void:
 	if visual_pivot:
@@ -281,3 +308,6 @@ func heal(amount: float) -> void:
 
 func add_qi(amount: float) -> void:
 	qi = clampf(qi + amount, 0.0, max_qi)
+
+func add_ult(amount: float) -> void:
+	ult = clampf(ult + amount, 0.0, 100.0)

@@ -13,12 +13,13 @@ func enter(_msg: Dictionary = {}) -> void:
 	if p == null:
 		fsm.transition_to("Idle")
 		return
-	actor.qi = 0.0
+	actor.ult = 0.0
 	actor.ground_velocity = Vector2.ZERO
 	actor.set_invuln(&"ultimate", true)
 	move = HeroKit.make_ultimate(p)
 	move.start()
 	AudioManager.sfx("ult_charge")
+	AudioManager.voice(p, p.hero_id + "_ult", 1.6, true, 3.0)
 	actor.get_tree().call_group("ink_screen_fx", "play_ultimate", actor, 0.18)
 	cut_in_started.emit(move.move_name, actor)
 

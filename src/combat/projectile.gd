@@ -27,6 +27,8 @@ static func spawn(a: Actor25D, s: SkillData, o: Dictionary) -> InkProjectile:
 	p.kind = String(o.get("kind", "arrow"))
 	var f: float = float(a.facing)
 	p.velocity = Vector2(float(o.get("speed", 800.0)) * f, float(o.get("vy", 0.0)))
+	if p.kind == "arrow" and Weather.raining():
+		p.velocity.x *= Weather.ARROW_SPEED      # 雨水打濕箭羽
 	p.h = a.z_height + float(o.get("h", 92.0)) * a.view_scale / 1.55
 	p.life = float(o.get("life", 1.1))
 	p.pierce = bool(o.get("pierce", false))

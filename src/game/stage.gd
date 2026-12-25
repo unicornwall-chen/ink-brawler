@@ -24,9 +24,17 @@ class InkSupplyJar extends Breakable:
 	func _process(delta: float) -> void:
 		_t += delta
 		queue_redraw()
+		# 走到旁邊就會撿起；用招式打到也可以
+		for n in get_tree().get_nodes_in_group("players"):
+			var p: Player25D = n as Player25D
+			if p and p.alive and not is_queued_for_deletion():
+				var d: Vector2 = p.global_position - global_position
+				if Vector2(d.x, d.y * 1.6).length() < PickupItem.PICK_RADIUS:
+					hit_by(p)
+					return
 
 	func _draw() -> void:
-		# 水墨補給酒罈／茶壺（帶淡金微光提示可擊破）
+		# 水墨補給酒罈／茶壺（帶淡金微光提示）
 		var glow: float = 0.25 + 0.15 * sin(_t * 3.5)
 		draw_circle(Vector2(0, -18), 44.0, Color(0.92, 0.78, 0.36, glow))
 		draw_circle(Vector2(0, -16), 28.0, Color(0.24, 0.16, 0.12, 0.96))
@@ -38,17 +46,18 @@ class InkSupplyJar extends Breakable:
 		if attacker.team != Actor25D.Team.PLAYER:
 			return
 		hp -= 1
-		if hp > 0:
+		if hp > 0 or is_queued_for_deletion():
 			return
-		AudioManager.sfx("jar_break")
+		AudioManager.sfx("pickup")
 		var p := attacker as Player25D
 		if p and p.alive:
 			AudioManager.sfx("heal")
 			if _is_tea:
 				p.heal(35.0)
-				p.qi = minf(p.max_qi, p.qi + 30.0)
+				p.add_qi(30.0)
 			else:
-				p.qi = minf(p.max_qi, p.qi + 50.0)
+				p.add_qi(100.0)
+				p.add_ult(50.0)
 			GameData.score += 150
 			var st := get_parent()
 			if st and st.has_method("_show_banner"):
@@ -66,6 +75,16 @@ var zone_index: int = 0
 var mid_zone_idx: int = -1
 var hud_hp: ProgressBar
 var hud_qi: ProgressBar
+var hud_ult: ProgressBar
+var _qi_mark: ColorRect
+var _ring_skill: ChargeRing
+var _ring_ult: ChargeRing
+var _toast_lbl: Label
+var _toast_tw: Tween
+var _skill_ready: bool = false
+var _ult_ready: bool = false
+var _deny_t: float = -10.0
+var resume: Dictionary = {}          # 讀檔回到關卡途中時的進度
 var hud_label: Label
 var hud_p2_hp: ProgressBar
 var stage_name_lbl: Label
@@ -93,10 +112,16 @@ func _ready() -> void:
 	stage = GameData.stages[GameData.stage_index]
 	GameData.stage_start_score = GameData.score
 	_bind_keys()
+	resume = GameData.resume
+	GameData.resume = {}
 	var sections: int = int(stage["waves"])
 	mid_zone_idx = maxi(1, sections / 2 - 1)
 	stage_len = STAGE_W * float(sections)
 	_build_background()
+	if GameData.stage_index in Weather.RAIN_STAGES:
+		var w := Weather.new()
+		add_child(w)
+		w.setup(GameData.stage_index, stage_len, STAGE_W)
 	var diff: DifficultyConfig = load(GameData.difficulty_path)
 	AIManager.set_difficulty(diff)
 	ContinueSystem.reset(diff.continue_limit)
@@ -111,11 +136,18 @@ func _ready() -> void:
 	AudioManager.play_stage_bgm(GameData.stage_index)
 	AudioManager.play_stage_ambience(GameData.stage_index)
 	var warm: Array = ["hit", "hit_heavy", "hit_armor", "player_hurt", "player_down", "enemy_warn", "enemy_swing", "arrow", "quake", "cast", "blink", "umbrella", "growl", "hoof", "palm", "thunder", "ice", "brush", "wind", "ink_die", "boss_die", "skill", "ult_charge", "ult_boom", "jump", "land", "step", "grab", "throw", "pickup", "heal", "jar_break", "wave", "go", "gong", "tick", "continue"]
+	warm.append_array(["ready", "ready_skill", "deny", "splash", "zap", "savegame"])
 	for p in all_players:
 		warm.append("swing_" + p.hero_id)
+		for v in ["_atk", "_fin", "_skill", "_ult", "_hurt", "_down"]:
+			warm.append(p.hero_id + v)
+	for k in STAGE_FOES[clampi(GameData.stage_index, 0, 9)]:
+		for v in ["_atk", "_hurt", "_down"]:
+			warm.append(k + v)
 	AudioManager.warm(warm)
 	Fx.warm()
-	if not NetworkManager.is_online():
+	_apply_resume()
+	if not NetworkManager.is_online() and resume.is_empty():
 		SaveGame.store_progress()
 
 func _exit_tree() -> void:
@@ -187,6 +219,8 @@ func _spawn_one_player(c: Dictionary, pos: Vector2, peer_id: int, is_local: bool
 	var ult: UltimateState = p.get_node("StateMachine/Ultimate") as UltimateState
 	ult.cut_in_started.connect(_on_cut_in)
 	p.qi = 40.0
+	p.ult = 30.0
+	p.charge_denied.connect(_on_charge_denied.bind(p))
 	all_players.append(p)
 	return p
 
@@ -289,6 +323,9 @@ func _on_zone_cleared(z: EncounterZone) -> void:
 	for n in get_tree().get_nodes_in_group("players"):      # 清完一區喘口氣
 		if (n as Player25D).alive:
 			(n as Player25D).heal(25.0)
+	if zone_index < zones.size() and not NetworkManager.is_online():
+		SaveGame.store(SaveGame.AUTO, save_snapshot())      # 每清完一區自動存檔
+		_toast("已自動存檔")
 	if zone_index == mid_zone_idx:
 		_show_banner("中段強敵逼近！")
 	if zone_index >= zones.size():
@@ -296,6 +333,9 @@ func _on_zone_cleared(z: EncounterZone) -> void:
 		go_label.visible = false
 		GameData.score += 1000 * (GameData.stage_index + 1)
 		_show_banner("關卡完成！")
+		get_tree().create_timer(0.9, false).timeout.connect(func() -> void:
+			if is_instance_valid(player) and player.alive:
+				AudioManager.voice(player, player.hero_id + "_win", 2.0, true))
 		AudioManager.play_bgm("jingle_clear", 0.0)
 		await get_tree().create_timer(4.0, false).timeout
 		if _leaving:
@@ -326,7 +366,7 @@ func _build_hud() -> void:
 	# 左上角角色資訊墨底
 	var hud_bg := Panel.new()
 	hud_bg.position = Vector2(20, 14)
-	hud_bg.size = Vector2(600, 152)
+	hud_bg.size = Vector2(600, 172)
 	var hsb := StyleBoxFlat.new()
 	hsb.bg_color = Color(0.06, 0.06, 0.08, 0.62)
 	hsb.border_color = Color(0.82, 0.74, 0.56, 0.75)
@@ -342,10 +382,25 @@ func _build_hud() -> void:
 	hud_label = UiKit.styled_label(String(c["name"]), 40, Color(0.98, 0.95, 0.88), Color(0.05, 0.05, 0.07, 0.95), 5, false)
 	hud_label.position = Vector2(170, 20)
 	hud.add_child(hud_label)
-	hud_hp = _bar(Vector2(170, 80), Color(0.76, 0.16, 0.12))
+	hud_hp = _bar(Vector2(212, 72), Color(0.76, 0.16, 0.12), "血")
 	hud.add_child(hud_hp)
-	hud_qi = _bar(Vector2(170, 120), Color(0.22, 0.46, 0.78))
+	hud_qi = _bar(Vector2(212, 106), Color(0.22, 0.46, 0.78), "氣")
 	hud.add_child(hud_qi)
+	hud_ult = _bar(Vector2(212, 140), Color(0.86, 0.62, 0.16), "意")
+	hud.add_child(hud_ult)
+	# 氣力條上的白線：到這裡就能放絕技
+	_qi_mark = ColorRect.new()
+	_qi_mark.color = Color(1, 1, 1, 0.85)
+	_qi_mark.size = Vector2(4, 26)
+	_qi_mark.position = Vector2(378.0 * HeroKit.skill_cost(player.hero_id) / 100.0, 0)
+	hud_qi.add_child(_qi_mark)
+	if Weather.raining():
+		var tip: Label = UiKit.styled_label("雨天　地滑・積水減速・雷擊導電", 32, Color(0.80, 0.90, 1.0), Color(0.05, 0.05, 0.07, 0.95), 6, false)
+		tip.position = Vector2(30, 192)
+		hud.add_child(tip)
+	_toast_lbl = UiKit.styled_label("", 34, Color(0.98, 0.94, 0.82), Color(0.05, 0.05, 0.07, 0.95), 7, false)
+	_toast_lbl.position = Vector2(30, 232)
+	hud.add_child(_toast_lbl)
 	# 雙人連線時顯示 2P 隊友血條
 	if ally_player != null:
 		var p2_bg := Panel.new()
@@ -397,6 +452,17 @@ func _build_hud() -> void:
 	item_label = UiKit.styled_label("", 40, Color(0.98, 0.90, 0.62), Color(0.05, 0.05, 0.07, 0.95), 8, false)
 	item_label.position = Vector2(100, 122)
 	mobile_hud.get_node("Buttons/ItemButton").add_child(item_label)
+	for r in [["SkillButton", Color(0.42, 0.74, 1.0)], ["UltimateButton", Color(1.0, 0.80, 0.30)]]:
+		var btn: TouchScreenButton = mobile_hud.get_node("Buttons/" + r[0])
+		var ring := ChargeRing.new()
+		ring.color = r[1]
+		ring.position = btn.texture_normal.get_size() * 0.5
+		ring.radius = btn.texture_normal.get_size().x * 0.5 - 4.0
+		btn.add_child(ring)
+		if r[0] == "SkillButton":
+			_ring_skill = ring
+		else:
+			_ring_ult = ring
 	# 暫停鈕：放在觸控層上方，手指才點得到
 	var top := CanvasLayer.new()
 	top.layer = 20
@@ -442,6 +508,7 @@ func open_pause() -> void:
 	pause_panel.restart_requested.connect(func() -> void:
 		GameData.score = GameData.stage_start_score
 		_leave_to("res://scenes/stage.tscn"))
+	pause_panel.save_requested.connect(_open_save_panel)
 	pause_panel.quit_requested.connect(func() -> void:
 		NetworkManager.leave()
 		_leave_to("res://scenes/title.tscn"))
@@ -466,6 +533,80 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		open_pause()
+
+# ---------------- 充能提示 ----------------
+func _update_charge() -> void:
+	var cost: float = HeroKit.skill_cost(player.hero_id)
+	_ring_skill.set_value(player.qi / cost)
+	_ring_ult.set_value(player.ult / 100.0)
+	var s: bool = player.qi >= cost
+	var u: bool = player.ult >= 100.0
+	if s and not _skill_ready:
+		AudioManager.sfx("ready_skill", -6.0)
+	if u and not _ult_ready:
+		AudioManager.sfx("ready")
+		Fx.label(self, player.global_position, 330.0, "奧義可放！", Color(1.0, 0.86, 0.36), 60)
+	_skill_ready = s
+	_ult_ready = u
+	hud_qi.modulate = Color(1.25, 1.25, 1.25) if s else Color(0.75, 0.75, 0.8)
+	hud_ult.modulate = Color.WHITE * (1.15 + 0.25 * sin(Time.get_ticks_msec() * 0.009)) if u else Color(0.8, 0.8, 0.8)
+	hud_ult.modulate.a = 1.0
+
+## 按了但還不能放：告訴玩家差多少，不要毫無反應。
+func _on_charge_denied(action: StringName, p: Player25D) -> void:
+	if p != player or Time.get_ticks_msec() * 0.001 - _deny_t < 0.6:
+		return
+	_deny_t = Time.get_ticks_msec() * 0.001
+	AudioManager.sfx("deny")
+	if action == &"ultimate":
+		_ring_ult.deny()
+		Fx.label(self, p.global_position, 300.0, "奧義還差 %d%%" % int(ceil(100.0 - p.ult)), Color(1.0, 0.72, 0.55), 44)
+	else:
+		_ring_skill.deny()
+		Fx.label(self, p.global_position, 300.0, "氣力不足", Color(0.70, 0.86, 1.0), 44)
+
+# ---------------- 存檔 ----------------
+func save_snapshot() -> Dictionary:
+	var t: Array = []
+	for i in player.treasures:
+		t.append((i as ItemData).resource_path.get_file().get_basename())
+	return {"zone": mini(zone_index, zones.size() - 1), "hp": player.hp / player.max_hp if player.alive else 0.5, "ult": player.ult, "treasures": t}
+
+## 讀檔回到關卡途中：前面的戰區視為已清完，人站在目前戰區入口。
+func _apply_resume() -> void:
+	if resume.is_empty():
+		return
+	zone_index = clampi(int(resume["zone"]), 0, zones.size() - 1)
+	for i in zone_index:
+		zones[i].cleared = true
+	var x: float = STAGE_W * float(zone_index)
+	player.global_position = Vector2(x + 200.0, 870.0)
+	camera.global_position.x = x + 960.0
+	player.hp = maxf(1.0, player.max_hp * float(resume["hp"]))
+	player.ult = float(resume["ult"])
+	for t in resume["treasures"]:
+		player.treasures.append(load("res://src/resources/items/%s.tres" % t))
+	for c in get_children():
+		if c is InkSupplyJar and (c as Node2D).position.x < x:
+			c.queue_free()
+	_update_stage_progress()
+
+func _open_save_panel() -> void:
+	var sp := SavePanel.new(true, save_snapshot)
+	sp.load_requested.connect(func(slot: String) -> void:
+		var next: String = SaveGame.restore(slot)
+		if next != "":
+			_leave_to(next))
+	add_child(sp)
+
+func _toast(t: String) -> void:
+	_toast_lbl.text = t
+	_toast_lbl.modulate.a = 1.0
+	if _toast_tw and _toast_tw.is_valid():
+		_toast_tw.kill()
+	_toast_tw = create_tween()
+	_toast_tw.tween_interval(1.4)
+	_toast_tw.tween_property(_toast_lbl, "modulate:a", 0.0, 0.6)
 
 # ---------------- 奧義立繪 ----------------
 var _cut_in: TextureRect
@@ -508,10 +649,11 @@ func _on_wave_started(_index: int, z: EncounterZone) -> void:
 	else:
 		AudioManager.sfx("wave")
 
-func _bar(pos: Vector2, col: Color) -> ProgressBar:
+func _bar(pos: Vector2, col: Color, tag: String = "") -> ProgressBar:
 	var p: ProgressBar = ProgressBar.new()
 	p.position = pos
-	p.size = Vector2(420, 30)
+	p.size = Vector2(378, 26)
+	p.custom_minimum_size = Vector2(0, 0)
 	p.show_percentage = false
 	p.max_value = 100
 	var fg: StyleBoxFlat = StyleBoxFlat.new()
@@ -520,6 +662,11 @@ func _bar(pos: Vector2, col: Color) -> ProgressBar:
 	bg.bg_color = Color(0.1, 0.1, 0.1, 0.6)
 	p.add_theme_stylebox_override("fill", fg)
 	p.add_theme_stylebox_override("background", bg)
+	p.add_theme_font_size_override("font_size", 4)      # 不設小字級，條會被預設字撐高
+	if tag != "":
+		var l: Label = UiKit.styled_label(tag, 28, Color(0.98, 0.95, 0.88), Color(0.05, 0.05, 0.07, 0.95), 5, false)
+		l.position = Vector2(-38, -8)
+		p.add_child(l)
 	return p
 
 func _on_touch_move(dir: Vector2, running: bool) -> void:
@@ -554,6 +701,9 @@ func _process(delta: float) -> void:
 		return
 	hud_hp.value = 100.0 * player.hp / player.max_hp
 	hud_qi.value = 100.0 * player.qi / player.max_qi
+	hud_ult.value = player.ult
+	GameData.play_sec += delta
+	_update_charge()
 	if hud_p2_hp and ally_player and is_instance_valid(ally_player):
 		hud_p2_hp.value = 100.0 * ally_player.hp / ally_player.max_hp
 	if go_label.visible:
@@ -686,6 +836,7 @@ func _check_phase2() -> void:
 	_boss_actor.cooldown_mult = 0.8
 	Fx.burst(self, "splat1", _boss_actor.global_position, 120.0, 14, Color(0.08, 0.05, 0.12), 700.0, 0.8, 0.7)
 	AudioManager.sfx("phase2")
+	AudioManager.voice(_boss_actor, "boss_mosha_p2_phase", 3.0, true, 3.0)
 	camera.shake(18.0)
 	_show_banner("「%s」" % String(GameData.boss_phase2_line[1]), 64)
 

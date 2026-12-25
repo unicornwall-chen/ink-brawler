@@ -42,7 +42,7 @@ class FrostUlt extends HeroMove:
 			step = 21
 			AudioManager.sfx("item_freeze", 2.0)
 			for e in foes():
-				e.freeze(2.6)
+				e.freeze(2.6 + Weather.freeze_bonus())
 				Fx.sprite(stage(), "glow", e.global_position, {"h": 80.0, "color": Color(0.6, 0.9, 1.0), "scale": Vector2(3, 3), "life": 0.5, "add": true})
 		return t >= 2.3
 	func _sword(i: int) -> void:

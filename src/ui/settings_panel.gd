@@ -5,6 +5,7 @@ extends CanvasLayer
 signal closed()
 signal restart_requested()
 signal quit_requested()
+signal save_requested()
 
 var in_stage: bool = true
 var _root: Control
@@ -38,27 +39,30 @@ func _ready() -> void:
 	card.add_theme_stylebox_override("panel", sb)
 	center.add_child(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 24)
+	box.add_theme_constant_override("separation", 18)
 	card.add_child(box)
 	var title: Label = UiKit.label("暫停" if in_stage else "設定", 72)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	_slider(box, "音樂", SaveGame.music_volume, func(v: float) -> void: SaveGame.set_volumes(v, SaveGame.sfx_volume))
-	var s: HSlider = _slider(box, "音效", SaveGame.sfx_volume, func(v: float) -> void: SaveGame.set_volumes(SaveGame.music_volume, v))
+	_slider(box, "音樂", SaveGame.music_volume, func(v: float) -> void: SaveGame.set_volumes(v, SaveGame.sfx_volume, SaveGame.voice_volume))
+	var s: HSlider = _slider(box, "音效", SaveGame.sfx_volume, func(v: float) -> void: SaveGame.set_volumes(SaveGame.music_volume, v, SaveGame.voice_volume))
 	s.drag_ended.connect(func(_c: bool) -> void: AudioManager.sfx("hit"))
+	var vs: HSlider = _slider(box, "語音", SaveGame.voice_volume, func(v: float) -> void: SaveGame.set_volumes(SaveGame.music_volume, SaveGame.sfx_volume, v))
+	vs.drag_ended.connect(func(_c: bool) -> void: AudioManager.voice(self, String(GameData.current_character()["id"]) + "_atk", 0.1, true))
 	var ok: Button = _button(box, "繼續遊戲" if in_stage else "完成", close)
 	if in_stage:
+		_button(box, "存檔／讀檔", func() -> void: save_requested.emit())
 		_button(box, "重新挑戰本關", func() -> void: restart_requested.emit())
 		_button(box, "回到標題", func() -> void: quit_requested.emit())
 	else:
-		var credit: Label = UiKit.label("配樂音色：FluidR3 GM（CC BY 3.0）", 26, Color(0.35, 0.33, 0.30))
+		var credit: Label = UiKit.label("配樂音色：FluidR3 GM（CC BY 3.0）　語音：Kokoro TTS（Apache 2.0）", 26, Color(0.35, 0.33, 0.30))
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(credit)
 	ok.grab_focus()
 
 func _button(box: VBoxContainer, text: String, cb: Callable) -> Button:
 	var b: Button = UiKit.button(text, 42)
-	b.custom_minimum_size = Vector2(620, 92)
+	b.custom_minimum_size = Vector2(620, 84)
 	b.pressed.connect(cb)
 	box.add_child(b)
 	return b

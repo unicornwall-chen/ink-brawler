@@ -17,7 +17,7 @@ func run() -> void:
 		var dn := InputEventScreenTouch.new(); dn.index = 2; dn.pressed = true; dn.position = Vector2(300, 700); Input.parse_input_event(dn)
 		await frames(3)
 		var dr := InputEventScreenDrag.new(); dr.index = 2; dr.position = Vector2(300, 700) + d.normalized() * 150.0; Input.parse_input_event(dr)
-		await frames(6)
+		await frames(24)      # 第 1 關下雨地滑，等速度穩定再量
 		var a: Vector2 = p.global_position
 		await frames(12)
 		spd[d] = a.distance_to(p.global_position) / 0.2

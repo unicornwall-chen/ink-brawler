@@ -48,7 +48,7 @@ func run() -> void:
 			if esc != Vector2.ZERO:
 				p.set_move_vector(esc)
 				continue
-			if p.qi >= HeroKit.skill_cost(p.hero_id) and p.qi < 80.0 and absf(d.x) < 320.0 and absf(d.y) < 60.0 and f % 40 == 0:
+			if p.qi >= HeroKit.skill_cost(p.hero_id) and absf(d.x) < 320.0 and absf(d.y) < 60.0 and f % 40 == 0:
 				p.press_action(&"skill")
 		if absf(d.x) > 120.0 or absf(d.y) > 16.0:
 			p.set_move_vector(Vector2(signf(d.x) if absf(d.x) > 100.0 else 0.0, signf(d.y) if absf(d.y) > 12.0 else 0.0))
@@ -59,7 +59,7 @@ func run() -> void:
 			if f % 6 == 0:
 				p.press_action(&"attack")
 			if smart:
-				if p.qi >= 100.0:
+				if p.ult >= 100.0:
 					p.press_action(&"ultimate")
 				if not p.treasures.is_empty() and e.is_boss:
 					p.press_action(&"item")

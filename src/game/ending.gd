@@ -31,9 +31,9 @@ func _ready() -> void:
 	b.position = Vector2(780, 960)
 	b.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/title.tscn"))
 	add_child(b)
-	var credit: Label = UiKit.label("配樂音色：FluidR3 GM（Frank Wen，CC BY 3.0）", 24, Color(0.78, 0.75, 0.68))
-	credit.position = Vector2(1300, 1036)
-	credit.size = Vector2(590, 34)
+	var credit: Label = UiKit.label("配樂音色：FluidR3 GM（Frank Wen，CC BY 3.0）　語音：Kokoro TTS（Apache 2.0）", 24, Color(0.78, 0.75, 0.68))
+	credit.position = Vector2(1000, 1036)
+	credit.size = Vector2(890, 34)
 	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(credit)
 	b.grab_focus()

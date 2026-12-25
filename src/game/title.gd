@@ -95,8 +95,10 @@ class InkBrushButton extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
-		var w: float = size.x
+		var full: float = size.x
 		var h: float = size.y
+		var w: float = minf(full, get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size")).x + 150.0)
+		draw_set_transform(Vector2((full - w) * 0.5, 0.0))
 		var cy: float = h * 0.56
 		# 完全無框、無格子：以手繪水墨暈染筆觸與墨點呈現
 		var ink_alpha: float = 0.08 + 0.24 * _hover_amt
@@ -130,7 +132,8 @@ class InkBrushButton extends Button:
 			if selected or _hover_amt > 0.55:
 				# 朱紅小印記（取代方框高亮）
 				var pulse: float = 0.85 + 0.15 * sin(_t * 4.0)
-				draw_circle(Vector2(pad_x + 12.0, cy - 4.0), 9.0 if primary else 6.5, Color(0.74, 0.14, 0.11, 0.88 * pulse))
+				for side in [-1.0, 1.0]:      # 左右各一點，選取時文字看起來仍在正中
+					draw_circle(Vector2(w * 0.5 + side * (w * 0.5 - pad_x - 12.0), cy - 4.0), 9.0 if primary else 6.5, Color(0.74, 0.14, 0.11, 0.88 * pulse))
 
 
 var _t: float = 0.0
@@ -162,16 +165,12 @@ func _ready() -> void:
 	add_child(mist)
 	UiKit.cover_viewport(mist)
 
-	# 中央水墨毛筆書法標題（無角色遮擋，完整呈現動態山水）
-	var title_lbl: Label = UiKit.styled_label("水墨群俠傳", 184, Color(0.07, 0.07, 0.09), Color(0.97, 0.95, 0.90, 0.96), 10, true)
-	title_lbl.position = Vector2(320, 95)
-	title_lbl.size = Vector2(1280, 230)
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title_lbl)
-
-	# 朱紅墨印（不規則圓潤印感，非方框按鈕）
+	# 所有項目都以畫面正中央（x = 960）對齊
+	var title_lbl: Label = _centered(UiKit.styled_label("水墨群俠傳", 176, Color(0.07, 0.07, 0.09), Color(0.97, 0.95, 0.90, 0.96), 10, true), 62.0, 220.0)
+	# 朱紅墨印貼在標題右上角，不影響標題置中
+	var title_w: float = UiKit.brush_font().get_string_size(title_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 176).x
 	_seal = Control.new()
-	_seal.position = Vector2(1385, 138)
+	_seal.position = Vector2(960.0 + title_w * 0.5 + 16.0, 92.0)
 	_seal.size = Vector2(78, 78)
 	var seal_bg := Panel.new()
 	seal_bg.size = Vector2(78, 78)
@@ -188,92 +187,105 @@ func _ready() -> void:
 	seal_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_seal.add_child(seal_txt)
 	add_child(_seal)
+	_centered(UiKit.styled_label("六俠尋硯・橫向水墨動作", 44, Color(0.14, 0.14, 0.16), Color(0.97, 0.95, 0.90, 0.96), 7, false), 284.0, 60.0)
 
-	var sub: Label = UiKit.styled_label("六俠尋硯・橫向水墨動作", 46, Color(0.14, 0.14, 0.16), Color(0.97, 0.95, 0.90, 0.96), 7, false)
-	sub.position = Vector2(460, 322)
-	sub.size = Vector2(1000, 64)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(sub)
-
-	# 放大、無框、全水墨筆觸主選單
-	var menu := VBoxContainer.new()
-	menu.position = Vector2(460, 445)
-	menu.size = Vector2(1000, 420)
-	menu.add_theme_constant_override("separation", 26)
-	menu.alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(menu)
-
+	# 主選單：每個按鈕同寬、同一條中線
+	var web: bool = OS.has_feature("web")
+	var items: Array = []
 	if SaveGame.has_progress:
+		var sv: Dictionary = SaveGame.slots[SaveGame.AUTO]
 		var hero: String = ""
 		for c in GameData.characters:
-			if String(c["id"]) == SaveGame.hero_id:
+			if String(c["id"]) == sv["hero"]:
 				hero = String(c["name"])
-		var cont_btn := InkBrushButton.new()
-		cont_btn.setup("繼續第 %d 關・%s" % [SaveGame.stage_index + 1, hero], 76, true, 5)
-		cont_btn.custom_minimum_size = Vector2(760, 112)
-		cont_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cont_btn.pressed.connect(func() -> void:
-			NetworkManager.leave()
-			SaveGame.restore_progress()
-			Engine.set_meta("story_mode", "intro")
-			get_tree().change_scene_to_file("res://scenes/story.tscn"))
-		menu.add_child(cont_btn)
-		menu.position.y = 400
-		menu.add_theme_constant_override("separation", 14)
+		items.append(["繼續第 %d 關・%s" % [int(sv["stage"]), hero], _on_continue])
+	items.append(["重新開始" if SaveGame.has_progress else "開始闖關", _on_new_game])
+	items.append(["讀取進度", _on_load])          # 沒有存檔時也要看得到，換新手機才能匯入
+	if not web:
+		items.append(["雙人連線", _on_coop])     # 瀏覽器不能開區網房間
+	var gap: float = 104.0 if items.size() >= 4 else 118.0
+	var y: float = 376.0 + (4.0 - float(items.size())) * (30.0 if items.size() > 1 else 44.0)
+	var first: InkBrushButton = null
+	for i in items.size():
+		var b := InkBrushButton.new()
+		b.setup(items[i][0], 76 if i == 0 else 62, i == 0, 1 + i)
+		b.size = Vector2(900, 98)
+		b.position = Vector2(960.0 - 450.0, y + gap * float(i))
+		b.pressed.connect(items[i][1])
+		add_child(b)
+		if first == null:
+			first = b
 
-	var start_btn := InkBrushButton.new()
-	start_btn.setup("重新開始" if SaveGame.has_progress else "開始闖關", 72 if SaveGame.has_progress else 92, not SaveGame.has_progress, 1)
-	start_btn.custom_minimum_size = Vector2(580, 104 if SaveGame.has_progress else 128)
-	start_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	start_btn.pressed.connect(func() -> void:
-		NetworkManager.leave()
-		GameData.reset_run()
-		Engine.set_meta("story_mode", "prologue")   # 每次都從序章、選角開始
-		get_tree().change_scene_to_file("res://scenes/story.tscn"))
-	menu.add_child(start_btn)
-
-	var coop_btn := InkBrushButton.new()
-	coop_btn.setup("雙人連線", 72, false, 2)
-	coop_btn.custom_minimum_size = Vector2(500, 104)
-	coop_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	coop_btn.pressed.connect(func() -> void:
-		GameData.reset_run()
-		get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
-	menu.add_child(coop_btn)
-	coop_btn.visible = not OS.has_feature("web")     # 瀏覽器不能開區網房間
-
-	# 難度列（純字體與水墨底韻，無任何格子外框）
-	var diff_row := HBoxContainer.new()
-	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	diff_row.add_theme_constant_override("separation", 34)
-	menu.add_child(diff_row)
-
-	var dl: Label = UiKit.styled_label("江湖難度：", 42, Color(0.16, 0.14, 0.12), Color(0.97, 0.95, 0.90, 0.95), 6, true)
-	diff_row.add_child(dl)
-
+	# 難度：標題一行、四個選項一行，選項等寬
+	_centered(UiKit.styled_label("江湖難度", 36, Color(0.16, 0.14, 0.12), Color(0.97, 0.95, 0.90, 0.95), 6, true), 826.0, 48.0)
 	var pairs: Array = [["初入江湖", "easy"], ["俠客行", "normal"], ["宗師境", "master"], ["修羅道", "shura"]]
+	var cell: float = 256.0
 	for idx in pairs.size():
-		var pair: Array = pairs[idx]
-		var path: String = "res://src/resources/difficulties/%s.tres" % pair[1]
+		var path: String = "res://src/resources/difficulties/%s.tres" % pairs[idx][1]
 		var db := InkBrushButton.new()
-		db.setup(pair[0], 48, false, 10 + idx)
-		db.custom_minimum_size = Vector2(215, 76)
+		db.setup(pairs[idx][0], 46, false, 10 + idx)
+		db.size = Vector2(cell - 16.0, 78)
+		db.position = Vector2(960.0 + (float(idx) - 2.0) * cell + 8.0, 874.0)
 		db.selected = (GameData.difficulty_path == path)
 		db.pressed.connect(func() -> void:
 			GameData.difficulty_path = path
 			for other in _diff_btns:
 				other.selected = (other == db))
 		_diff_btns.append(db)
-		diff_row.add_child(db)
+		add_child(db)
 
-	var set_btn := InkBrushButton.new()
-	set_btn.setup("設定", 44, false, 20)
-	set_btn.position = Vector2(1720, 40)
-	set_btn.size = Vector2(160, 76)
-	set_btn.pressed.connect(func() -> void: add_child(SettingsPanel.new(false)))
-	add_child(set_btn)
+	# 設定固定貼著螢幕右上角
+	_set_btn = InkBrushButton.new()
+	_set_btn.setup("設定", 44, false, 20)
+	_set_btn.size = Vector2(160, 76)
+	_set_btn.pressed.connect(func() -> void: add_child(SettingsPanel.new(false)))
+	add_child(_set_btn)
+	_pin_corner()
+	get_viewport().size_changed.connect(_pin_corner)
+	first.grab_focus()
 
-	(menu.get_child(0) as Control).grab_focus()
+var _set_btn: InkBrushButton
+
+func _exit_tree() -> void:
+	if get_viewport().size_changed.is_connected(_pin_corner):
+		get_viewport().size_changed.disconnect(_pin_corner)
+
+func _pin_corner() -> void:
+	var vp: Vector2 = get_viewport_rect().size
+	_set_btn.position = Vector2(960.0 + vp.x * 0.5 - 190.0, 540.0 - vp.y * 0.5 + 30.0)
+
+func _centered(l: Label, y: float, h: float) -> Label:
+	l.position = Vector2(0, y)
+	l.size = Vector2(1920, h)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+func _on_continue() -> void:
+	_load_slot(SaveGame.AUTO)
+
+func _load_slot(slot: String) -> void:
+	NetworkManager.leave()
+	var next: String = SaveGame.restore(slot)
+	if next != "":
+		get_tree().change_scene_to_file(next)
+
+func _on_new_game() -> void:
+	NetworkManager.leave()
+	GameData.reset_run()
+	Engine.set_meta("story_mode", "prologue")   # 每次都從序章、選角開始
+	get_tree().change_scene_to_file("res://scenes/story.tscn")
+
+func _on_load() -> void:
+	var p := SavePanel.new(false)
+	p.load_requested.connect(_load_slot)
+	p.closed.connect(func() -> void: get_tree().reload_current_scene.call_deferred())     # 存檔可能被刪除或匯入，重整選單
+	add_child(p)
+
+func _on_coop() -> void:
+	GameData.reset_run()
+	get_tree().change_scene_to_file("res://scenes/lobby.tscn")
 
 func _process(delta: float) -> void:
 	_t += delta

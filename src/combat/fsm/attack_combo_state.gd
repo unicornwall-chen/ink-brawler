@@ -39,6 +39,11 @@ func _start_step() -> void:
 	actor.play_anim(current_skill.animation_name)
 	if p:
 		AudioManager.sfx("swing_" + p.hero_id, 0.0, 1.0 - 0.04 * float(index))
+		# 起手喊一聲，最後一段喊收尾
+		if index == fsm.combo_chain.size() - 1:
+			AudioManager.voice(p, p.hero_id + "_fin", 0.6, true)
+		else:
+			AudioManager.voice(p, p.hero_id + "_atk", 0.7)
 
 func _find_aim() -> Actor25D:
 	var best: Actor25D = null

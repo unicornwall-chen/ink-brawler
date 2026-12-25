@@ -52,6 +52,7 @@ func _ready() -> void:
 	_side = 1.0 if randf() > 0.5 else -1.0
 	_lane = randf_range(-1.0, 1.0)
 	died.connect(_on_died)
+	damaged.connect(_on_hurt_voice)
 	setup_kind(kind)
 
 func setup_kind(k: String) -> void:
@@ -273,6 +274,7 @@ func _begin_attack(a: Dictionary) -> void:
 	if is_boss:
 		Fx.label(Fx.parent_of(self), global_position, 330.0, String(a["name"]), Color(1.0, 0.66, 0.55), 46)
 		temp_armor = true
+	_attack_voice()
 	_telegraph()
 
 func _telegraph() -> void:
@@ -375,6 +377,8 @@ func _run_attack(delta: float) -> void:
 					_end_attack()
 
 func _act_begin() -> void:
+	if not is_boss and _rep == 0 and randf() < 0.6:
+		AudioManager.voice(self, kind + "_atk", 1.0)
 	var s: SkillData = _atk.get("s")
 	_hit.clear()
 	_gap_t = 0.0
@@ -645,7 +649,26 @@ func try_block(attacker: Actor25D, s: SkillData, dir: int) -> bool:
 	Fx.sprite(Fx.parent_of(self), "glow", global_position + Vector2(48.0 * float(facing), 0.0), {"h": 85.0, "color": Color(1.0, 0.9, 0.7), "scale": Vector2(1.0, 1.0), "life": 0.12, "add": true})
 	return true
 
+func _on_hurt_voice(_amount: float, _s: SkillData, _by: Actor25D) -> void:
+	if alive and hp > 0.0 and randf() < (0.35 if is_boss else 0.8):
+		AudioManager.voice(self, kind + "_hurt", 1.4 if is_boss else 0.45)
+
+## 頭目喊招式名（依能力表的順序對應語音檔），獸類頭目改成吼叫。
+func _attack_voice() -> void:
+	if not is_boss:
+		return
+	var i: int = 0
+	for a in kit["atk"]:
+		i += 1
+		if a["name"] == _atk.get("name", ""):
+			break
+	if kind in ["boss_moquanwang", "boss_moyuanwang"]:
+		AudioManager.voice(self, "boss_moquanwang_howl" if _atk.get("name", "") == "嚎叫" else kind + "_cry", 1.2, false, 1.0)
+	else:
+		AudioManager.voice(self, "%s_say_%d" % [kind, i], 1.2, true, 2.0)
+
 func _on_died(_a: Actor25D) -> void:
+	AudioManager.voice(self, kind + "_down", 9.0, true, 2.0 if is_boss else 0.0)
 	_cancel_attack()
 	AIManager.release_token(self)
 	AudioManager.sfx("boss_die" if is_boss else "ink_die")

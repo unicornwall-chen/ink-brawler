@@ -2,10 +2,12 @@ extends Node
 ## AudioManager（Autoload）：配樂淡入淡出、環境聲、音效池與音量設定。
 ## 換音樂：用同名 .ogg 蓋掉 assets/audio/bgm/ 裡的檔案即可，不用改程式。
 ## 音效可放多個變化：檔名加 _1、_2、_3，播放時會隨機挑一個。
+## 語音在 assets/audio/voice/：角色id_atk（出招）、_skill、_ult、_hurt、_down、_say_N（頭目喊第 N 招）。
 
 const BGM_DIR: String = "res://assets/audio/bgm/%s.ogg"
 const AMB_DIR: String = "res://assets/audio/amb/%s.ogg"
 const SFX_DIR: String = "res://assets/audio/sfx/%s.wav"
+const VOICE_DIR: String = "res://assets/audio/voice/%s.ogg"
 const POOL_SIZE: int = 20
 const MIN_GAP: float = 0.045        # 同一音效最短間隔，避免多段命中疊成爆音
 
@@ -25,13 +27,15 @@ var _streams: Dictionary = {}       # id -> Array[AudioStream]
 var _last_play: Dictionary = {}     # id -> 上次播放時間
 var _clock: float = 0.0
 var _rng := RandomNumberGenerator.new()
-var _js: JavaScriptObject           # 網頁版的配樂交給 web/ink_audio.js 播放，手機才不會卡頓
+var _js: JavaScriptObject           # 網頁版的所有聲音交給 web/ink_audio.js 播放
+var _voice_until: Dictionary = {}   # 每個角色下次可以出聲的時間
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
 	_make_bus("Music", "Master")
 	_make_bus("SFX", "Master")
+	_make_bus("Voice", "Master")
 	_make_bus("Ambience", "SFX")
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambience"), -2.0)
 	var lim := AudioEffectHardLimiter.new()
@@ -52,7 +56,7 @@ func _ready() -> void:
 		_pool.append(s)
 	if OS.has_feature("web"):
 		_js = JavaScriptBridge.get_interface("InkAudio")
-	apply_volumes(SaveGame.music_volume, SaveGame.sfx_volume)
+	apply_volumes(SaveGame.music_volume, SaveGame.sfx_volume, SaveGame.voice_volume)
 
 func _exit_tree() -> void:
 	for p in _music + _pool + [_amb]:
@@ -72,14 +76,14 @@ func _make_bus(bus_name: String, send: String) -> void:
 	AudioServer.set_bus_send(i, send)
 
 ## 0～1 的滑桿值。0 為靜音。
-func apply_volumes(music: float, sfx_v: float) -> void:
-	for pair in [["Music", music], ["SFX", sfx_v]]:
+func apply_volumes(music: float, sfx_v: float, voice_v: float) -> void:
+	for pair in [["Music", music], ["SFX", sfx_v], ["Voice", voice_v]]:
 		var i: int = AudioServer.get_bus_index(pair[0])
 		var v: float = float(pair[1])
 		AudioServer.set_bus_mute(i, v <= 0.001)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.0001)))
 	if _js:
-		_js.setVolumes(music * music, sfx_v * sfx_v * 0.8)
+		_js.setVolumes(music * music, sfx_v * sfx_v, voice_v * voice_v)
 
 # ---------------- 配樂 ----------------
 func play_bgm(id: String, fade: float = 1.0) -> void:
@@ -170,10 +174,11 @@ func _variants(id: String) -> Array:
 	if _streams.has(id):
 		return _streams[id]
 	var out: Array = []
-	if ResourceLoader.exists(SFX_DIR % id):
-		out.append(load(SFX_DIR % id))
+	var dir: String = SFX_DIR if not _is_voice(id) else VOICE_DIR
+	if ResourceLoader.exists(dir % id):
+		out.append(load(dir % id))
 	for i in range(1, 6):
-		var path: String = SFX_DIR % ("%s_%d" % [id, i])
+		var path: String = dir % ("%s_%d" % [id, i])
 		if not ResourceLoader.exists(path):
 			break
 		out.append(load(path))
@@ -182,22 +187,50 @@ func _variants(id: String) -> Array:
 	_streams[id] = out
 	return out
 
+const VOICE_WHO: Array[String] = ["qinglan", "tiebi", "yanzi", "hongxiu", "xuanji", "moying", "mozu", "mogong", "moquan", "moqi", "modun", "mofa", "moyuan", "moseng"]
+
+func _is_voice(id: String) -> bool:
+	return id.get_slice("_", 0) in VOICE_WHO or id.begins_with("boss_mo")
+
+## 角色出聲。同一人不會自己疊自己：gap 是最短間隔；force 用在喊招式名、陣亡，一定會出聲。
+func voice(who: Object, id: String, gap: float = 0.5, force: bool = false, volume_db: float = 0.0, pitch: float = 1.0) -> bool:
+	var k: int = who.get_instance_id() if who else 0
+	if not force and _clock < float(_voice_until.get(k, -1.0)):
+		return false
+	_voice_until[k] = _clock + gap
+	if _js:
+		return float(_js.playSound(id, db_to_linear(volume_db), pitch, 0.0)) > 0.0
+	var v: Array = _variants(id)
+	if v.is_empty():
+		return false
+	_play_native(v, "Voice", volume_db, pitch)
+	return true
+
 ## 進關前先載入，避免第一次出招時卡頓。
 func warm(ids: Array) -> void:
+	if _js:
+		return
 	for id in ids:
 		_variants(String(id))
 
 func sfx(id: String, volume_db: float = 0.0, pitch: float = 1.0, pitch_rand: float = 0.05) -> void:
 	if _clock - float(_last_play.get(id, -10.0)) < MIN_GAP:
 		return
-	var v: Array = _variants(id)
-	if v.is_empty():
-		return
 	_last_play[id] = _clock
+	var pr: float = maxf(0.1, pitch * _rng.randf_range(1.0 - pitch_rand, 1.0 + pitch_rand))
+	if _js:
+		_js.playSound(id, db_to_linear(volume_db), pr, 0.0)
+		return
+	var v: Array = _variants(id)
+	if not v.is_empty():
+		_play_native(v, "SFX", volume_db, pr)
+
+func _play_native(v: Array, bus_name: String, volume_db: float, pitch: float) -> void:
 	var p: AudioStreamPlayer = _free_player()
+	p.bus = bus_name
 	p.stream = v[_rng.randi() % v.size()]
 	p.volume_db = volume_db
-	p.pitch_scale = maxf(0.1, pitch * _rng.randf_range(1.0 - pitch_rand, 1.0 + pitch_rand))
+	p.pitch_scale = pitch
 	p.play()
 
 func _free_player() -> AudioStreamPlayer:
