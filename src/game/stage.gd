@@ -431,7 +431,7 @@ func _build_hud() -> void:
 	hud.add_child(stage_name_lbl)
 	_update_stage_progress()
 	go_label = UiKit.styled_label("前進！GO ▶", 72, Color(0.98, 0.86, 0.42), Color(0.08, 0.04, 0.04, 0.95), 8, true)
-	go_label.position = Vector2(1420, 400)
+	go_label.position = Vector2(1420, 210)
 	go_label.visible = false
 	hud.add_child(go_label)
 	continue_label = UiKit.styled_label("", 80, Color(0.98, 0.88, 0.65), Color(0.08, 0.04, 0.04, 0.95), 8, false)
