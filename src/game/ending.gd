@@ -24,6 +24,19 @@ func _ready() -> void:
 	var name_lbl: Label = UiKit.styled_label("%s　%s" % [c["name"], TITLES.get(c["id"], "")], 64, Color(0.08, 0.08, 0.10), Color(0.97, 0.95, 0.90, 0.95), 10, true)
 	name_lbl.position = Vector2(60, 40)
 	add_child(name_lbl)
+	# 先看自己的後日談，六秒後慢慢換成六俠並肩
+	var group: TextureRect = TextureRect.new()
+	group.texture = load("res://assets/art/story/ed_group.jpg")
+	group.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	group.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	group.modulate.a = 0.0
+	add_child(group)
+	move_child(group, bg.get_index() + 1)
+	UiKit.cover_viewport(group)
+	var tw: Tween = create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(group, "modulate:a", 1.0, 1.6)
+	tw.parallel().tween_property(name_lbl, "modulate:a", 0.0, 0.8)
 	var t: Label = UiKit.label("感謝遊玩", 96, Color(0.96, 0.93, 0.86))
 	t.position = Vector2(0, 742)
 	t.size = Vector2(1920, 110)
