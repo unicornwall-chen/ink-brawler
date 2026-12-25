@@ -10,7 +10,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 px = TEXTURE_PIXEL_SIZE * rim_width;
+	vec2 px = vec2(rim_width / 256.0);      // 和圖的解析度無關，描邊粗細都一樣
 	float own = texture(TEXTURE, UV).a;
 	float n = 0.0;
 	n = max(n, texture(TEXTURE, UV + vec2(px.x, 0.0)).a);
