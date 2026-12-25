@@ -79,7 +79,7 @@ func portrait_path(speaker: String) -> String:
 		if String(c["name"]) == speaker:
 			return "res://assets/chars/%s_full.png" % c["id"]
 	if BOSS_ART.has(speaker):
-		return "res://assets/chars/%s_idle.png" % BOSS_ART[speaker]
+		return "res://assets/chars/%s_full.png" % BOSS_ART[speaker]
 	return ""
 
 ## 重新挑戰本關時，分數要回到進關前。

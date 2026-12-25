@@ -8,6 +8,7 @@ var speaker: Label
 var text: Label
 var heading: Label
 var portrait: TextureRect
+var _portrait_clip: Control
 var panel: Panel
 var hint: Label
 var _full_art: bool = true
@@ -47,7 +48,12 @@ func _ready() -> void:
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(portrait)
+	# 立繪超過對話框的部分裁掉，鞋子才不會從框底下露出來
+	_portrait_clip = Control.new()
+	_portrait_clip.clip_contents = true
+	_portrait_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_portrait_clip)
+	_portrait_clip.add_child(portrait)
 	panel = Panel.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(0.96, 0.94, 0.88, 0.97)
@@ -119,7 +125,10 @@ func _show_portrait(who: String) -> void:
 
 func _place_portrait() -> void:
 	portrait.size = Vector2(720, 960) if _full_art else Vector2(720, 720)
-	portrait.position = Vector2(_left_x + 20.0, _floor_y - (630.0 if _full_art else 670.0))
+	var up: float = 630.0 if _full_art else 670.0
+	_portrait_clip.position = Vector2(_left_x + 20.0, _floor_y - up)
+	_portrait_clip.size = Vector2(720.0, up + 150.0)
+	portrait.position = Vector2.ZERO
 
 func _advance_scene() -> void:
 	var mode: String = get_meta_mode()
