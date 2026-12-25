@@ -93,7 +93,7 @@ func _ready() -> void:
 
 	# 實機招式動態預覽（角色在畫面中持續演練移動與出招）
 	var preview_shadow := Panel.new()
-	preview_shadow.position = Vector2(710, 932)
+	preview_shadow.position = Vector2(748, 932)
 	preview_shadow.size = Vector2(170, 32)
 	var pssb := StyleBoxFlat.new()
 	pssb.bg_color = Color(0.08, 0.08, 0.10, 0.35)
@@ -103,7 +103,7 @@ func _ready() -> void:
 	add_child(preview_shadow)
 
 	_action_preview = TextureRect.new()
-	_action_preview.position = Vector2(670, 690)
+	_action_preview.position = Vector2(708, 690)
 	_action_preview.size = Vector2(260, 260)
 	_action_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_action_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
