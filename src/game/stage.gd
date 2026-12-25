@@ -5,6 +5,8 @@ const STAGE_W: float = 1920.0
 const HERO_VIEW: float = 1.55
 
 class InkSupplyJar extends Breakable:
+	const JAR: Texture2D = preload("res://assets/items/prop_jar.png")
+	const BOX: Texture2D = preload("res://assets/items/prop_box.png")
 	var _t: float = 0.0
 	var _is_tea: bool = true
 
@@ -37,10 +39,9 @@ class InkSupplyJar extends Breakable:
 		# 水墨補給酒罈／茶壺（帶淡金微光提示）
 		var glow: float = 0.25 + 0.15 * sin(_t * 3.5)
 		draw_circle(Vector2(0, -18), 44.0, Color(0.92, 0.78, 0.36, glow))
-		draw_circle(Vector2(0, -16), 28.0, Color(0.24, 0.16, 0.12, 0.96))
-		draw_circle(Vector2(0, -18), 24.0, Color(0.56, 0.24, 0.14, 0.96) if _is_tea else Color(0.18, 0.36, 0.58, 0.96))
-		draw_rect(Rect2(-12, -46, 24, 10), Color(0.84, 0.72, 0.44, 0.95))
-		draw_line(Vector2(-18, -16), Vector2(18, -16), Color(0.95, 0.88, 0.70, 0.8), 3.0)
+		var tex: Texture2D = JAR if _is_tea else BOX
+		draw_circle(Vector2(0, 14), 30.0, Color(0, 0, 0, 0.20))
+		draw_texture_rect(tex, Rect2(-52, -78, 104, 104), false)
 
 	func hit_by(attacker: Actor25D) -> void:
 		if attacker.team != Actor25D.Team.PLAYER:
@@ -61,7 +62,7 @@ class InkSupplyJar extends Breakable:
 			GameData.score += 150
 			var st := get_parent()
 			if st and st.has_method("_show_banner"):
-				st.call("_show_banner", "拾得回春茶！氣血回復" if _is_tea else "拾得丹青符！氣力充盈")
+				st.call("_show_banner", "拾得回春酒！氣血回復" if _is_tea else "拾得丹青符！氣力充盈")
 		queue_free()
 
 
@@ -92,12 +93,15 @@ var go_label: Label
 var boss_bar: BossHealthBar
 var continue_label: Label
 var banner: Label
+var _banner_ink: TextureRect
 var cleared_all: bool = false
 var stage_len: float = 0.0
 var _seen: Dictionary = {}
 var pause_panel: SettingsPanel
 var mobile_hud: MobileHUD
 var item_label: Label
+var _item_icon: Node2D
+var _item_shown: ItemData
 var _right_hud: Array[Control] = []      # 靠右對齊的 HUD，寬螢幕時跟著右移
 var _left_hud: Array = []
 var _center_hud: Array[Control] = []
@@ -444,6 +448,15 @@ func _build_hud() -> void:
 	banner.size = Vector2(1920, 180)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.add_child(banner)
+	_banner_ink = TextureRect.new()           # 字後面墊一筆濃墨，亮的場景才看得清楚
+	_banner_ink.texture = load("res://assets/ui/banner.png")
+	_banner_ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banner_ink.stretch_mode = TextureRect.STRETCH_SCALE
+	_banner_ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner_ink.show_behind_parent = true
+	_banner_ink.modulate.a = 0.82
+	_banner_ink.visible = false
+	banner.add_child(_banner_ink)
 	boss_bar = BossHealthBar.new()
 	boss_bar.position = Vector2(655, 66)      # 放上方，才不會壓住下緣的戰場
 	boss_bar.size = Vector2(590, 40)
@@ -455,6 +468,10 @@ func _build_hud() -> void:
 	mobile_hud.button_pressed.connect(_on_touch_button)
 	item_label = UiKit.styled_label("", 40, Color(0.98, 0.90, 0.62), Color(0.05, 0.05, 0.07, 0.95), 8, false)
 	item_label.position = Vector2(100, 122)
+	_item_icon = Node2D.new()
+	_item_icon.position = Vector2(99, 99)
+	_item_icon.draw.connect(_draw_item_icon)
+	mobile_hud.get_node("Buttons/ItemButton").add_child(_item_icon)
 	mobile_hud.get_node("Buttons/ItemButton").add_child(item_label)
 	for r in [["SkillButton", Color(0.42, 0.74, 1.0)], ["UltimateButton", Color(1.0, 0.80, 0.30)]]:
 		var btn: TouchScreenButton = mobile_hud.get_node("Buttons/" + r[0])
@@ -701,6 +718,10 @@ func _show_banner(t: String, font_size: int = 118) -> void:
 	banner.text = t
 	banner.add_theme_font_size_override("font_size", font_size)
 	banner.modulate.a = 1.0
+	_banner_ink.visible = t != ""
+	var tw_px: float = banner.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_banner_ink.size = Vector2(tw_px + 300.0, float(font_size) * 1.75)
+	_banner_ink.position = Vector2((1920.0 - _banner_ink.size.x) * 0.5, float(font_size) * 0.58 - _banner_ink.size.y * 0.5 + 8.0)
 	# 前一句還在淡出就先停掉，不然新字會被一起淡掉
 	if _banner_tw and _banner_tw.is_valid():
 		_banner_tw.kill()
@@ -834,7 +855,18 @@ func _update_item_label() -> void:
 	var btn: CanvasItem = mobile_hud.get_node("Buttons/ItemButton")
 	var n: int = player.treasures.size()
 	btn.modulate.a = 1.0 if n > 0 else 0.45
-	item_label.text = "" if n == 0 else "%s%d" % [PickupItem.GLYPHS.get((player.treasures[0] as ItemData).treasure, ""), n]
+	item_label.text = "" if n == 0 else "×%d" % n
+	var first: ItemData = null if n == 0 else player.treasures[0]
+	if first != _item_shown:
+		_item_shown = first
+		_item_icon.queue_redraw()
+
+## 有法寶時，按鈕中間換成那件法寶的圖。
+func _draw_item_icon() -> void:
+	var tex: Texture2D = PickupItem.icon_of(_item_shown)
+	if tex:
+		_item_icon.draw_circle(Vector2.ZERO, 74.0, Color(0.13, 0.13, 0.17))
+		_item_icon.draw_texture_rect(tex, Rect2(-62, -62, 124, 124), false)
 
 ## 最終頭目血量剩一半：換第二階段造型並加快出手。
 func _check_phase2() -> void:

@@ -4,8 +4,6 @@ extends Area2D
 
 signal picked_up(item: ItemData, player: Player25D)
 
-const GLYPHS: Dictionary = {ItemData.Treasure.INVINCIBLE: "護", ItemData.Treasure.HASTE: "疾", ItemData.Treasure.FREEZE_ALL: "冰"}
-
 const PICK_RADIUS: float = 92.0
 const MAGNET_RADIUS: float = 210.0
 
@@ -91,8 +89,16 @@ func _draw() -> void:
 	var a: float = 1.0 if lifetime > 5.0 else 0.55 + 0.45 * sin(_t * 12.0)
 	draw_circle(Vector2(0, 0), 24.0, Color(0, 0, 0, 0.22 * a))
 	draw_circle(Vector2(0, y), 46.0, Color(0.92, 0.78, 0.36, (0.20 + 0.10 * sin(_t * 4.0)) * a))
-	draw_circle(Vector2(0, y), 34.0, Color(0.10, 0.10, 0.13, 0.95 * a))
-	draw_arc(Vector2(0, y), 33.0, 0.0, TAU, 40, Color(0.92, 0.78, 0.42, a), 3.5, true)
-	var g: String = GLYPHS.get(data.treasure, "") if data else ""
-	if g != "":
-		draw_string(UiKit.font(), Vector2(-20, y + 15), g, HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color(0.98, 0.93, 0.80, a))
+	var tex: Texture2D = icon_of(data)
+	if tex:
+		draw_texture_rect(tex, Rect2(-46, y - 50, 92, 92), false, Color(1, 1, 1, a))
+
+## 道具圖：assets/items/ 裡和資源同名的圖。
+static var _icons: Dictionary = {}      # 要留著引用，畫完圖才不會被釋放
+static func icon_of(item: ItemData) -> Texture2D:
+	if item == null:
+		return null
+	var path: String = "res://assets/items/%s.png" % item.resource_path.get_file().get_basename()
+	if not _icons.has(path):
+		_icons[path] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[path]

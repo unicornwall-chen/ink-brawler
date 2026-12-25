@@ -9,6 +9,9 @@ var text: Label
 var heading: Label
 var portrait: TextureRect
 var _portrait_clip: Control
+var _stones: HBoxContainer
+var bg: TextureRect
+var _scene_tex: Texture2D
 var panel: Panel
 var hint: Label
 var _full_art: bool = true
@@ -34,7 +37,7 @@ func _ready() -> void:
 		_:
 			lines = GameData.resolve_lines(GameData.stages[si]["outro"])
 			next_scene = "res://scenes/story.tscn" if si + 1 < GameData.stages.size() else "res://scenes/ending.tscn"
-	var bg: TextureRect = TextureRect.new()
+	bg = TextureRect.new()
 	bg.texture = load("res://assets/bg/stage_%02d.jpg" % (clampi(si, 0, 9) + 1))
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -54,12 +57,23 @@ func _ready() -> void:
 	_portrait_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_portrait_clip)
 	_portrait_clip.add_child(portrait)
+	_stones = HBoxContainer.new()
+	_stones.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stones.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stones.add_theme_constant_override("separation", 18)
+	add_child(_stones)
 	panel = Panel.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.96, 0.94, 0.88, 0.97)
-	sb.border_color = Color(0.2, 0.2, 0.22)
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(12)
+	# 對話框是一幅卷軸：左右木軸固定寬度，中間宣紙拉長
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = load("res://assets/ui/scroll.png")
+	sb.texture_margin_left = 86.0
+	sb.texture_margin_right = 86.0
+	sb.texture_margin_top = 78.0
+	sb.texture_margin_bottom = 78.0
+	sb.expand_margin_left = 26.0
+	sb.expand_margin_right = 26.0
+	sb.expand_margin_top = 40.0
+	sb.expand_margin_bottom = 40.0
 	panel.add_theme_stylebox_override("panel", sb)
 	add_child(panel)
 	speaker = UiKit.label("", 48, Color(0.45, 0.12, 0.1))
@@ -90,10 +104,10 @@ func _layout() -> void:
 	heading.position = Vector2(maxf(side, 40.0), maxf(36.0, SafeArea.top + 10.0)) - o
 	panel.position = Vector2(x, y) - o
 	panel.size = Vector2(w, 290)
-	speaker.position = Vector2(x + 44.0, y + 18.0) - o
-	text.position = Vector2(x + 44.0, y + 96.0) - o
-	text.size = Vector2(w - 88.0, 140)
-	hint.position = Vector2(x + w - 440.0, y + 232.0) - o
+	speaker.position = Vector2(x + 92.0, y + 32.0) - o
+	text.position = Vector2(x + 92.0, y + 104.0) - o
+	text.size = Vector2(w - 168.0, 140)
+	hint.position = Vector2(x + w - 480.0, y + 208.0) - o
 	hint.size = Vector2(400, 48)
 	_floor_y = y - o.y
 	_left_x = x - o.x
@@ -111,7 +125,9 @@ func _show() -> void:
 	var l: Array = lines[index]
 	speaker.text = String(l[0])
 	text.text = String(l[1])
-	_show_portrait(String(l[0]))
+	if not _show_cg():
+		_show_portrait(String(l[0]))
+		_show_stones(String(l[1]))
 
 ## 顯示目前說話者的立繪；旁白時不顯示。
 func _show_portrait(who: String) -> void:
@@ -168,3 +184,48 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		get_tree().change_scene_to_file("res://scenes/title.tscn")
+
+## 拿到五色硯的台詞，把硯台圖秀出來：第九關五方都到齊。
+func _show_stones(line: String) -> void:
+	for c in _stones.get_children():
+		_stones.remove_child(c)
+		c.queue_free()
+	if get_meta_mode() != "outro" or GameData.stage_index < 8 or not line.contains("五色硯"):
+		return
+	var names: Array = ["yellow", "green", "white", "red", "black"]
+	var px: float = 190.0
+	for n in names:
+		var t := TextureRect.new()
+		t.texture = load("res://assets/items/inkstone_%s.png" % n)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.custom_minimum_size = Vector2(px, px)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stones.add_child(t)
+	var w: float = px * float(names.size()) + 18.0 * float(names.size() - 1)
+	_stones.size = Vector2(w, px)
+	_stones.position = Vector2(1290.0 - w * 0.5, _floor_y - px - 120.0)
+
+## 這一句要不要換成過場插圖。有插圖時不放立繪，圖才看得完整。
+func _cg_name() -> String:
+	var si: int = GameData.stage_index
+	match get_meta_mode():
+		"prologue":
+			return "cg_prologue"
+		"outro":
+			match si:
+				1: return "cg_bridge"
+				5: return "cg_empty"
+				7: return "cg_rescue" if index == 0 and GameData.hero_name() != "紅袖" else ""      # 圖裡獲救的是紅袖
+				9: return "cg_face" if index == 0 else "cg_umbrella"
+	return ""
+
+func _show_cg() -> bool:
+	var n: String = _cg_name()
+	if _scene_tex == null:
+		_scene_tex = bg.texture
+	bg.texture = _scene_tex if n == "" else load("res://assets/art/story/%s.jpg" % n)
+	bg.modulate = Color(1, 1, 1, 0.7) if n == "" else Color.WHITE
+	if n != "":
+		portrait.visible = false
+		_show_stones("")
+	return n != ""

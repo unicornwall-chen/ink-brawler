@@ -1,4 +1,7 @@
 extends Control
+## 破關畫面：每位俠客有自己的後日談插圖。
+
+const TITLES: Dictionary = {"qinglan": "最後一式", "tiebi": "名冊", "yanzi": "送到的信", "hongxiu": "跳完的舞", "xuanji": "一百零八下", "moying": "新的傘"}
 
 func _ready() -> void:
 	UiKit.center_design(self)
@@ -7,7 +10,7 @@ func _ready() -> void:
 	AudioManager.play_ambience("")
 	SaveGame.finish_run()
 	var bg: TextureRect = TextureRect.new()
-	bg.texture = load("res://assets/art/story/ending_group_photo.jpg")
+	bg.texture = load("res://assets/art/story/ed_%s.jpg" % GameData.current_character()["id"])
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg)
@@ -17,6 +20,10 @@ func _ready() -> void:
 	shade.position = Vector2(-1200, 726)
 	shade.size = Vector2(4320, 1000)
 	add_child(shade)
+	var c: Dictionary = GameData.current_character()
+	var name_lbl: Label = UiKit.styled_label("%s　%s" % [c["name"], TITLES.get(c["id"], "")], 64, Color(0.08, 0.08, 0.10), Color(0.97, 0.95, 0.90, 0.95), 10, true)
+	name_lbl.position = Vector2(60, 40)
+	add_child(name_lbl)
 	var t: Label = UiKit.label("感謝遊玩", 96, Color(0.96, 0.93, 0.86))
 	t.position = Vector2(0, 742)
 	t.size = Vector2(1920, 110)
