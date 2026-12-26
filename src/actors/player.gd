@@ -20,6 +20,7 @@ var _last_tap_dir: int = 0
 var _since_tap: float = 10.0
 var _wish: Vector2 = Vector2.ZERO        # 玩家目前想往哪走（出招中也會更新）
 var grab_cooldown: float = 0.0
+var dash_cooldown: float = 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -81,6 +82,7 @@ func _reflect_nearby() -> void:
 
 func _physics_process(delta: float) -> void:
 	grab_cooldown = maxf(0.0, grab_cooldown - delta)
+	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	if alive:
 		add_qi(QI_REGEN * delta)
 	if use_keyboard:
@@ -97,9 +99,11 @@ func _read_input(delta: float) -> void:
 		_apply_move(v, _kb_run)
 	else:
 		_apply_move(_held, _held_run)
-	for a in [&"attack", &"jump", &"skill", &"item", &"ultimate"]:
+	for a in [&"attack", &"jump", &"skill", &"item", &"ultimate", &"dash"]:
 		if Input.is_action_just_pressed(a):
 			press_action(a)
+	if Input.is_action_just_pressed("item_next"):
+		select_next()
 
 ## 鍵盤：同方向快按兩下，或按住 Shift 奔跑。
 func _update_keyboard_run(v: Vector2, delta: float) -> void:
@@ -145,6 +149,9 @@ func press_action(action: StringName) -> void:
 	if action == &"item":
 		use_treasure()
 		return
+	if action == &"dash":
+		try_dash()
+		return
 	if state_machine:
 		var st: String = state_machine.current_name()
 		# 充能夠了就能隨時放：奧義可以打斷出招、跳躍和受擊；絕技可以打斷普攻
@@ -156,10 +163,77 @@ func press_action(action: StringName) -> void:
 			return
 		state_machine.input_action(action)
 
-var treasures: Array = []
+## 衝刺：站著、走跑、普攻途中都能用；空中、受擊、倒地不行。
+func try_dash() -> bool:
+	if state_machine == null or dash_cooldown > 0.0 or not is_on_ground():
+		return false
+	if not state_machine.current_name() in ["Idle", "Move", "Run", "AttackCombo"]:
+		return false
+	state_machine.transition_to("Dash")
+	return true
+
+# ---------------- 行囊 ----------------
+const BAG_SIZE: int = 4
+var treasures: Array = []          # 行囊裡的道具（法寶、補血、兵器）
+var bag_index: int = 0             # 目前選中的那一格
+
+func selected_item() -> ItemData:
+	if treasures.is_empty():
+		return null
+	bag_index = clampi(bag_index, 0, treasures.size() - 1)
+	return treasures[bag_index]
+
+func select_item(i: int) -> void:
+	if i >= 0 and i < treasures.size():
+		bag_index = i
+
+func select_next() -> void:
+	if treasures.size() > 1:
+		bag_index = (bag_index + 1) % treasures.size()
+		AudioManager.sfx("ui_move")
 
 func use_treasure() -> void:
-	if treasures.is_empty():
+	var item: ItemData = selected_item()
+	if item == null:
 		return
-	var item: ItemData = treasures.pop_front()
+	if item.kind == ItemData.Kind.HEAL and hp >= max_hp:
+		Fx.label(Fx.parent_of(self), global_position, 280.0, "氣血已滿", Color(0.75, 0.95, 0.75), 40)
+		AudioManager.sfx("deny")
+		return
+	treasures.remove_at(bag_index)
+	bag_index = clampi(bag_index, 0, maxi(0, treasures.size() - 1))
 	item.apply_active(self)
+
+# ---------------- 限次兵器（重劍、雷火符）----------------
+var weapon_id: String = ""
+var weapon_uses: int = 0
+var weapon_bonus: float = 1.0
+var _swing_id: String = ""
+var _swing_until: int = 0
+var _swing_base: float = -1.0
+
+func equip_weapon(id: String, uses: int, bonus: float) -> void:
+	weapon_id = id
+	weapon_uses = uses
+	weapon_bonus = bonus
+
+## 每揮一下普攻扣一次；這一下的傷害（含射出去的符、暗器）都會加成。
+func begin_swing() -> void:
+	end_swing()
+	if weapon_uses <= 0:
+		return
+	weapon_uses -= 1
+	_swing_base = damage_scale
+	damage_scale *= weapon_bonus
+	_swing_id = weapon_id
+	_swing_until = Time.get_ticks_msec() + 900
+	if weapon_uses == 0:
+		weapon_id = ""
+
+func end_swing() -> void:
+	if _swing_base >= 0.0:
+		damage_scale = _swing_base
+		_swing_base = -1.0
+
+func swing_weapon() -> String:
+	return _swing_id if Time.get_ticks_msec() < _swing_until else ""

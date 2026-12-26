@@ -22,6 +22,8 @@ func _start_step() -> void:
 		fsm.transition_to("Idle")
 		return
 	current_skill = fsm.combo_chain[index]
+	if actor is Player25D:
+		(actor as Player25D).begin_swing()
 	fsm.combo_queued = false
 	fsm.cancel_window_open = false
 	_elapsed = 0.0
@@ -112,5 +114,7 @@ func on_attack_finished() -> void:
 	fsm.transition_to("Idle")
 
 func exit() -> void:
+	if actor is Player25D:
+		(actor as Player25D).end_swing()
 	fsm.disable_hitbox()
 	actor.temp_armor = false

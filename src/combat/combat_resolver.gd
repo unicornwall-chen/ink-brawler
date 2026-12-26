@@ -35,6 +35,14 @@ static func resolve_hit(attacker: Actor25D, target: Actor25D, skill: SkillData, 
 				attacker.add_ult(3.0)
 	target.apply_hitstop(skill.hitstop_ms)
 	Fx.hit_spark(target, skill, d)
+	if attacker is Player25D and skill.kind == SkillData.Kind.NORMAL:
+		match (attacker as Player25D).swing_weapon():
+			"weapon_leihuo":
+				Fx.bolt(Fx.parent_of(target), target.global_position)
+				AudioManager.sfx("thunder", -5.0, 1.2)
+			"weapon_greatsword":
+				Fx.ground_ring(Fx.parent_of(target), target.global_position, 130.0, Color(1.0, 0.86, 0.5, 0.8), 0.25)
+				shake(10.0)
 	if skill.shake > 0.0:
 		shake(skill.shake)
 	else:

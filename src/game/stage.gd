@@ -100,6 +100,7 @@ var _seen: Dictionary = {}
 var pause_panel: SettingsPanel
 var mobile_hud: MobileHUD
 var item_label: Label
+var bag_bar: BagBar
 var _item_icon: Node2D
 var _item_shown: ItemData
 var _right_hud: Array[Control] = []      # 靠右對齊的 HUD，寬螢幕時跟著右移
@@ -162,7 +163,7 @@ func _exit_tree() -> void:
 
 func _bind_keys() -> void:
 	var m: Dictionary = {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN,
-		"attack": KEY_J, "jump": KEY_K, "skill": KEY_L, "item": KEY_U, "ultimate": KEY_I, "continue": KEY_ENTER}
+		"attack": KEY_J, "jump": KEY_K, "skill": KEY_L, "item": KEY_U, "ultimate": KEY_I, "dash": KEY_SPACE, "item_next": KEY_O, "continue": KEY_ENTER}
 	for a in m:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -435,7 +436,7 @@ func _build_hud() -> void:
 	hud.add_child(stage_name_lbl)
 	_update_stage_progress()
 	go_label = UiKit.styled_label("前進！GO ▶", 72, Color(0.98, 0.86, 0.42), Color(0.08, 0.04, 0.04, 0.95), 8, true)
-	go_label.position = Vector2(1420, 210)
+	go_label.position = Vector2(1420, 122)
 	go_label.visible = false
 	hud.add_child(go_label)
 	continue_label = UiKit.styled_label("", 80, Color(0.98, 0.88, 0.65), Color(0.08, 0.04, 0.04, 0.95), 8, false)
@@ -473,6 +474,12 @@ func _build_hud() -> void:
 	_item_icon.draw.connect(_draw_item_icon)
 	mobile_hud.get_node("Buttons/ItemButton").add_child(_item_icon)
 	mobile_hud.get_node("Buttons/ItemButton").add_child(item_label)
+	bag_bar = BagBar.new()
+	bag_bar.player = player
+	mobile_hud.buttons.add_child(bag_bar)
+	bag_bar.badge = WeaponBadge.new()
+	(bag_bar.badge as WeaponBadge).player = player
+	mobile_hud.get_node("Buttons/AttackButton").add_child(bag_bar.badge)
 	for r in [["SkillButton", Color(0.42, 0.74, 1.0)], ["UltimateButton", Color(1.0, 0.80, 0.30)]]:
 		var btn: TouchScreenButton = mobile_hud.get_node("Buttons/" + r[0])
 		var ring := ChargeRing.new()
@@ -829,6 +836,8 @@ func _configure_new_enemies() -> void:
 		e.hp = e.max_hp
 		e.damage_scale = AIManager.difficulty.enemy_damage_multiplier * 0.8 * (1.0 + 0.035 * float(GameData.stage_index))
 		e.died.connect(func(_a: Actor25D) -> void: GameData.score += e.score_value)
+		if not e.is_boss and not e.super_armor:
+			e.died.connect(_maybe_drop)
 
 ## 頭目召喚幫手。
 func spawn_minions(kind: String, count: int, by: Enemy25D) -> void:
@@ -846,8 +855,23 @@ func spawn_minions(kind: String, count: int, by: Enemy25D) -> void:
 ## 中段菁英必掉一件法寶，給道具鍵使用。
 func _drop_treasure(from: Actor25D) -> void:
 	var pool: Array[String] = ["treasure_invincible", "treasure_haste", "treasure_freeze"]
-	var it: PickupItem = PickupItem.create(load("res://src/resources/items/%s.tres" % pool.pick_random()))
-	it.picked_up.connect(func(d: ItemData, _p: Player25D) -> void: _show_banner("取得" + d.item_name))
+	_drop_item(pool.pick_random(), from)
+
+## 小兵有機會掉補血或兵器。太久沒掉時機率慢慢升高，才不會整關都沒有。
+const DROP_BASE: float = 0.10
+var _drop_chance: float = DROP_BASE
+func _maybe_drop(from: Actor25D) -> void:
+	if randf() > _drop_chance:
+		_drop_chance += 0.04
+		return
+	_drop_chance = DROP_BASE
+	var r: float = randf()
+	_drop_item("heal_bao" if r < 0.42 else ("heal_lingzhi" if r < 0.58 else ("weapon_greatsword" if r < 0.79 else "weapon_leihuo")), from)
+
+func _drop_item(id: String, from: Actor25D) -> void:
+	var it: PickupItem = PickupItem.create(load("res://src/resources/items/%s.tres" % id))
+	if id.begins_with("treasure_"):
+		it.picked_up.connect(func(d: ItemData, _p: Player25D) -> void: _show_banner("取得" + d.item_name))
 	add_child(it)
 	it.launch(from.global_position)
 
@@ -855,8 +879,9 @@ func _update_item_label() -> void:
 	var btn: CanvasItem = mobile_hud.get_node("Buttons/ItemButton")
 	var n: int = player.treasures.size()
 	btn.modulate.a = 1.0 if n > 0 else 0.45
+	mobile_hud.get_node("Buttons/DashButton").modulate.a = 1.0 if player.dash_cooldown <= 0.0 else 0.45
 	item_label.text = "" if n == 0 else "×%d" % n
-	var first: ItemData = null if n == 0 else player.treasures[0]
+	var first: ItemData = player.selected_item()
 	if first != _item_shown:
 		_item_shown = first
 		_item_icon.queue_redraw()

@@ -2,7 +2,7 @@ class_name MobileHUD
 extends CanvasLayer
 ## 手機橫屏觸控層。
 ## 左半邊：按下處動態生成跟隨式虛擬搖桿，量化為 8 方向；同一方向快推兩次進入奔跑。
-## 右半邊：5 顆 TouchScreenButton（普攻、跳躍、絕技、法寶道具、無雙大招），按下時輕震動。
+## 右半邊：6 顆 TouchScreenButton（普攻、跳躍、衝刺、絕技、道具、無雙大招），按下時輕震動。
 ##
 ## 節點樹：
 ## MobileHUD (CanvasLayer)
@@ -11,13 +11,13 @@ extends CanvasLayer
 ## │   ├── Base (Sprite2D)
 ## │   └── Knob (Sprite2D)
 ## └── Buttons (Control)
-##     ├── AttackButton / JumpButton / SkillButton / ItemButton / UltimateButton (TouchScreenButton)
+##     ├── AttackButton / JumpButton / SkillButton / ItemButton / UltimateButton / DashButton (TouchScreenButton)
 
 signal move_changed(direction: Vector2, running: bool)
 signal button_pressed(action: StringName)
 signal button_released(action: StringName)
 
-const ACTIONS: Array[StringName] = [&"attack", &"jump", &"skill", &"item", &"ultimate"]
+const ACTIONS: Array[StringName] = [&"attack", &"jump", &"skill", &"item", &"ultimate", &"dash"]
 
 @export_group("搖桿")
 @export var joystick_radius: float = 165.0
@@ -72,6 +72,7 @@ func _layout_buttons() -> void:
 		&"skill": Vector2(-435, -420),
 		&"item": Vector2(-240, -510),
 		&"ultimate": Vector2(-480, -652),
+		&"dash": Vector2(-700, -232),
 	}
 	for action: StringName in ACTIONS:
 		var btn: TouchScreenButton = _button_for(action)

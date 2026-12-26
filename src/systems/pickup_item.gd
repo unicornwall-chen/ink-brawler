@@ -68,13 +68,15 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _can_take(p: Player25D) -> bool:
-	return data != null and (data.kind != ItemData.Kind.TREASURE or p.treasures.size() < 2)
+	if data == null:
+		return false
+	return p.treasures.size() < Player25D.BAG_SIZE or data.kind == ItemData.Kind.WEAPON or (data.kind == ItemData.Kind.HEAL and p.hp < p.max_hp)
 
 func _try_pick(p: Player25D) -> bool:
 	if not _can_take(p):
 		if _t - _full_told > 1.5:
 			_full_told = _t
-			Fx.label(Fx.parent_of(p), p.global_position, 280.0, "法寶已滿，先用掉一件", Color(1.0, 0.85, 0.6), 38)
+			Fx.label(Fx.parent_of(p), p.global_position, 280.0, "行囊已滿，先用掉一件", Color(1.0, 0.85, 0.6), 38)
 		return false
 	if not data.apply_pickup(p):
 		return false

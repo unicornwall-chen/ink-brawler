@@ -111,7 +111,7 @@ func _clean(s: Dictionary) -> Dictionary:
 	var tr: Array = []
 	if s.get("treasures") is Array:
 		for t in s["treasures"]:
-			if String(t).begins_with("treasure_") and ResourceLoader.exists("res://src/resources/items/%s.tres" % String(t).get_file()) and tr.size() < 2:
+			if (String(t).begins_with("treasure_") or String(t).begins_with("heal_") or String(t).begins_with("weapon_")) and ResourceLoader.exists("res://src/resources/items/%s.tres" % String(t).get_file()) and tr.size() < 4:
 				tr.append(String(t))
 	return {
 		"hero": hero,

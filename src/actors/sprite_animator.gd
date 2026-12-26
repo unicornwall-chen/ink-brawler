@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 			pose = _cycle("walk", stride)
 		"Run":
 			pose = _cycle("walk", 260.0) if is_enemy else _cycle("run", HERO_RUN_STRIDE * k)
-		"Jump", "Skill", "Ultimate":
+		"Jump", "Skill", "Ultimate", "Dash":
 			pose = sm.current.call("pose") if sm.current.has_method("pose") else "jump"
 		"AttackCombo":
 			var idx: int = (sm.current as AttackComboState).index if sm.current is AttackComboState else 0
@@ -130,5 +130,5 @@ func _process(delta: float) -> void:
 	scale = Vector2.ONE / px * actor.view_scale * FloorPlane.view_scale(actor.global_position.y)
 	modulate = Color(1.6, 1.6, 1.6) if actor.hitstop_left > 0.0 else tint
 	# 無敵時間閃爍，讓玩家知道現在可以反擊或脫身
-	if actor.invulnerable and not is_enemy and actor.alive and not (st in ["Ultimate", "Skill"]) and fmod(_t, 0.12) < 0.05:
+	if actor.invulnerable and not is_enemy and actor.alive and not (st in ["Ultimate", "Skill", "Dash"]) and fmod(_t, 0.12) < 0.05:
 		modulate.a = 0.55

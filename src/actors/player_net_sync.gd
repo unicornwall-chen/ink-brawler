@@ -42,7 +42,7 @@ func send_input(move: Vector2, actions: int, running: bool) -> void:
 		return
 	p.move_input = move
 	p.is_running = running
-	var names: Array[StringName] = [&"attack", &"jump", &"skill", &"item", &"ultimate"]
+	var names: Array[StringName] = [&"attack", &"jump", &"skill", &"item", &"ultimate", &"dash"]
 	for i in names.size():
 		if actions & (1 << i):
 			p.press_action(names[i])

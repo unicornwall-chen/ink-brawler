@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/ui/MobileHUD.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/joy_base.png" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/btn_skill.png" id="6"]
 [ext_resource type="Texture2D" path="res://assets/ui/btn_item.png" id="7"]
 [ext_resource type="Texture2D" path="res://assets/ui/btn_ultimate.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_dash.png" id="9"]
 
 [sub_resource type="CircleShape2D" id="shape_big"]
 radius = 120.0
@@ -71,5 +72,11 @@ shape_centered = true
 [node name="UltimateButton" type="TouchScreenButton" parent="Buttons"]
 position = Vector2(960, 300)
 texture_normal = ExtResource("8")
+shape = SubResource("shape")
+shape_centered = true
+
+[node name="DashButton" type="TouchScreenButton" parent="Buttons"]
+position = Vector2(700, 590)
+texture_normal = ExtResource("9")
 shape = SubResource("shape")
 shape_centered = true
