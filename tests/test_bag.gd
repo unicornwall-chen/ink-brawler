@@ -18,9 +18,18 @@ func run() -> void:
 	p.hp = 50.0
 	check(item("heal_lingzhi").apply_pickup(p) and p.hp > 50.0 and p.treasures.size() == 4, "滿袋時補血直接吃掉")
 	# 選用
+	check(not st.bag_bar.visible, "行囊平常收起")
+	var ib: TouchScreenButton = mh._button_for(&"item")
+	ib.pressed.emit(); await wait(0.45)
+	check(st.bag_bar.visible and p.treasures.size() == 4, "長按道具鍵展開行囊，不會誤用")
+	if DisplayServer.get_name() != "headless":
+		get_viewport().get_texture().get_image().save_jpg("/tmp/bag2.jpg", 0.92)
+	ib.released.emit(); await frames(2)
+	check(p.treasures.size() == 4, "長按後放開也不會用掉")
 	st.bag_bar.get_node("Slot2").pressed.emit()
 	check(p.selected_item().id() == "weapon_leihuo", "點第三格選到雷火符")
-	mh.button_pressed.emit(&"item"); await frames(2)
+	await wait(0.6); check(not st.bag_bar.visible, "選好自動收起")
+	ib.pressed.emit(); await frames(3); ib.released.emit(); await frames(2)
 	check(p.weapon_id == "weapon_leihuo" and p.weapon_uses == 5 and p.treasures.size() == 3, "用掉選中的那件，其他還在")
 	var base: float = p.damage_scale
 	var e = load("res://scenes/enemy.tscn").instantiate(); st.add_child(e); e.global_position = p.global_position + Vector2(110, 0); e.max_hp = 9000.0; e.hp = 9000.0; e.set_physics_process(false)
@@ -37,6 +46,15 @@ func run() -> void:
 	var snap: Dictionary = st.save_snapshot()
 	check(SaveGame._clean({"hero": "qinglan", "treasures": snap["treasures"]})["treasures"].size() == 3, "行囊會存檔")
 	e.queue_free(); await wait(0.3)
+	# 大小與間距
+	var rs: Dictionary = {}
+	for a in MobileHUD.ACTIONS:
+		var tb: TouchScreenButton = mh._button_for(a); var d: float = tb.texture_normal.get_size().x * tb.scale.x; rs[a] = [tb.position + Vector2(d, d) * 0.5, d * 0.5]
+	var hit: Array = []
+	for a in rs:
+		for b in rs:
+			if String(a) < String(b) and rs[a][0].distance_to(rs[b][0]) < rs[a][1] + rs[b][1]: hit.append([a, b])
+	check(hit.is_empty() and rs[&"attack"][1] > rs[&"jump"][1] and rs[&"jump"][1] > rs[&"skill"][1], "按鈕分三級大小、互不重疊 %s" % str(hit))
 	# 衝刺
 	var x0: float = p.global_position.x
 	p.set_facing(1); mh.button_pressed.emit(&"dash"); await frames(3)

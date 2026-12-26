@@ -7,6 +7,7 @@ var color: Color = Color(1.0, 0.82, 0.35)
 var radius: float = 100.0
 var ready_text: String = "可放"
 var key_hint: String = ""
+var text_scale: float = 1.0       # 小按鈕上的字要放大，才看得清楚
 var _t: float = 0.0
 var _shown: float = 0.0
 var _pop: float = 0.0             # 剛充滿時放大一下
@@ -58,6 +59,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, r + 7.0, 0.0, TAU, 56, Color(1.0, 0.25, 0.18, _deny), 12.0, true)
 
 func _text(t: String, c: Color, size: int) -> void:
+	size = int(float(size) * text_scale)
 	var p := Vector2(-radius, radius * 0.86)
 	draw_string_outline(UiKit.font(), p, t, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size, 11, Color(0.05, 0.05, 0.07, 0.95))
 	draw_string(UiKit.font(), p, t, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, size, c)

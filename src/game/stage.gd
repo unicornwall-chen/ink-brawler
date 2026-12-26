@@ -101,6 +101,7 @@ var pause_panel: SettingsPanel
 var mobile_hud: MobileHUD
 var item_label: Label
 var bag_bar: BagBar
+var _bag_told: bool = false
 var _item_icon: Node2D
 var _item_shown: ItemData
 var _right_hud: Array[Control] = []      # 靠右對齊的 HUD，寬螢幕時跟著右移
@@ -467,8 +468,8 @@ func _build_hud() -> void:
 	add_child(mobile_hud)
 	mobile_hud.move_changed.connect(_on_touch_move)
 	mobile_hud.button_pressed.connect(_on_touch_button)
-	item_label = UiKit.styled_label("", 40, Color(0.98, 0.90, 0.62), Color(0.05, 0.05, 0.07, 0.95), 8, false)
-	item_label.position = Vector2(100, 122)
+	item_label = UiKit.styled_label("", 54, Color(0.98, 0.90, 0.62), Color(0.05, 0.05, 0.07, 0.95), 8, false)
+	item_label.position = Vector2(104, 112)
 	_item_icon = Node2D.new()
 	_item_icon.position = Vector2(99, 99)
 	_item_icon.draw.connect(_draw_item_icon)
@@ -477,6 +478,7 @@ func _build_hud() -> void:
 	bag_bar = BagBar.new()
 	bag_bar.player = player
 	mobile_hud.buttons.add_child(bag_bar)
+	mobile_hud.item_held.connect(bag_bar.toggle)
 	bag_bar.badge = WeaponBadge.new()
 	(bag_bar.badge as WeaponBadge).player = player
 	mobile_hud.get_node("Buttons/AttackButton").add_child(bag_bar.badge)
@@ -486,6 +488,7 @@ func _build_hud() -> void:
 		ring.color = r[1]
 		ring.position = btn.texture_normal.get_size() * 0.5
 		ring.radius = btn.texture_normal.get_size().x * 0.5 - 4.0
+		ring.text_scale = 1.35
 		btn.add_child(ring)
 		if r[0] == "SkillButton":
 			_ring_skill = ring
@@ -876,10 +879,15 @@ func _drop_item(id: String, from: Actor25D) -> void:
 	it.launch(from.global_position)
 
 func _update_item_label() -> void:
-	var btn: CanvasItem = mobile_hud.get_node("Buttons/ItemButton")
 	var n: int = player.treasures.size()
-	btn.modulate.a = 1.0 if n > 0 else 0.45
-	mobile_hud.get_node("Buttons/DashButton").modulate.a = 1.0 if player.dash_cooldown <= 0.0 else 0.45
+	mobile_hud.usable[&"item"] = n > 0
+	mobile_hud.usable[&"dash"] = player.dash_cooldown <= 0.0
+	mobile_hud.highlight[&"item"] = bag_bar.visible
+	mobile_hud.highlight[&"skill"] = _skill_ready
+	mobile_hud.highlight[&"ultimate"] = _ult_ready
+	if n >= 2 and not _bag_told:
+		_bag_told = true
+		_toast("長按道具鍵，可以選要用哪一件")
 	item_label.text = "" if n == 0 else "×%d" % n
 	var first: ItemData = player.selected_item()
 	if first != _item_shown:

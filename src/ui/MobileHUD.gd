@@ -63,21 +63,57 @@ func _ready() -> void:
 		btn.released.connect(_on_button_released.bind(action))
 
 
+## 按鈕大小分三級：普攻最大，跳躍、衝刺中等，其餘小。值是 [圓心離右下角的位置, 直徑]。
+const LAYOUT: Dictionary = {
+	&"attack": [Vector2(-140, -140), 240.0],
+	&"jump": [Vector2(-346, -118), 168.0],
+	&"dash": [Vector2(-532, -118), 168.0],
+	&"skill": [Vector2(-352, -290), 142.0],
+	&"ultimate": [Vector2(-228, -366), 142.0],
+	&"item": [Vector2(-82, -358), 142.0],
+}
+const ALPHA_IDLE: float = 0.65        # 平常半透明，看得到後面的敵人
+const ALPHA_OFF: float = 0.32         # 現在不能用
+const HOLD_SEC: float = 0.32          # 道具鍵按這麼久就展開行囊
+
+signal item_held                       # 長按道具鍵
+
+## 由關卡更新：這顆鍵能不能用、是不是該亮起來。
+var usable: Dictionary = {}
+var highlight: Dictionary = {}
+var _item_t: float = -1.0
+
+
 ## 按鈕靠右下角擺，畫面因 expand 變寬時仍貼著右邊；有瀏海或手勢列時往內讓開。
 func _layout_buttons() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var offsets: Dictionary = {
-		&"attack": Vector2(-255, -270),
-		&"jump": Vector2(-485, -218),
-		&"skill": Vector2(-435, -420),
-		&"item": Vector2(-240, -510),
-		&"ultimate": Vector2(-480, -652),
-		&"dash": Vector2(-700, -232),
-	}
+	var inset := Vector2(maxf(0.0, SafeArea.right - 10.0), maxf(0.0, SafeArea.bottom - 20.0))
 	for action: StringName in ACTIONS:
 		var btn: TouchScreenButton = _button_for(action)
 		if btn != null:
-			btn.position = vp + (offsets[action] as Vector2) - Vector2(maxf(0.0, SafeArea.right - 10.0), maxf(0.0, SafeArea.bottom - 20.0))
+			var d: float = LAYOUT[action][1]
+			btn.scale = Vector2.ONE * d / btn.texture_normal.get_size().x
+			btn.position = vp + (LAYOUT[action][0] as Vector2) - Vector2(d, d) * 0.5 - inset
+
+
+func _process(delta: float) -> void:
+	for action: StringName in ACTIONS:
+		var btn: TouchScreenButton = _button_for(action)
+		if btn == null:
+			continue
+		var a: float = ALPHA_IDLE
+		if not bool(usable.get(action, true)):
+			a = ALPHA_OFF
+		elif btn.is_pressed() or bool(highlight.get(action, false)):
+			a = 1.0
+		btn.modulate.a = move_toward(btn.modulate.a, a, delta * (12.0 if a > btn.modulate.a else 4.0))
+	if _item_t >= 0.0:
+		_item_t += delta
+		if _item_t >= HOLD_SEC:
+			_item_t = -1.0
+			if vibrate_buttons:
+				Input.vibrate_handheld(30)
+			item_held.emit()
 
 
 func _button_for(action: StringName) -> TouchScreenButton:
@@ -142,6 +178,7 @@ func _end_joystick() -> void:
 
 ## 暫停或切出遊戲時收掉搖桿，避免手指離開後角色繼續走。
 func reset_touch() -> void:
+	_item_t = -1.0
 	if _joy_touch != -1:
 		_end_joystick()
 
@@ -172,8 +209,14 @@ func _update_run(dir: Vector2, strength: float) -> void:
 func _on_button_pressed(action: StringName) -> void:
 	if vibrate_buttons:
 		Input.vibrate_handheld(vibrate_ms)
+	if action == &"item":
+		_item_t = 0.0            # 放開才使用；按久一點改成展開行囊
+		return
 	button_pressed.emit(action)
 
 
 func _on_button_released(action: StringName) -> void:
+	if action == &"item" and _item_t >= 0.0:
+		_item_t = -1.0
+		button_pressed.emit(action)
 	button_released.emit(action)

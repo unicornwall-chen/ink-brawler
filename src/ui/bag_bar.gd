@@ -1,16 +1,19 @@
 class_name BagBar
 extends Control
-## 行囊列：點一下選哪一件，再按道具鍵使用。金框是目前選中的。
+## 行囊列：平常收起，長按道具鍵才展開。點一格選好就收起，再按道具鍵使用。金框是目前選中的。
 
 const CELL: float = 112.0
 const GAP: float = 10.0
+const OPEN_SEC: float = 4.0       # 沒有動作就自己收起來
 
 var player: Player25D
 var badge: Node2D
 var _key: String = "-"
+var _left: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
 	for i in Player25D.BAG_SIZE:
 		var b := TouchScreenButton.new()
 		var s := RectangleShape2D.new()
@@ -28,7 +31,17 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var vp: Vector2 = get_viewport().get_visible_rect().size
-	position = vp + Vector2(-size.x - 36.0 - maxf(0.0, SafeArea.right - 10.0), -828.0 - maxf(0.0, SafeArea.bottom - 20.0))
+	position = vp + Vector2(-size.x - 36.0 - maxf(0.0, SafeArea.right - 10.0), -596.0 - maxf(0.0, SafeArea.bottom - 20.0))
+
+## 長按道具鍵：展開；已經展開就收起。
+func toggle() -> void:
+	if visible or player == null or player.treasures.is_empty():
+		visible = false
+		return
+	visible = true
+	_left = OPEN_SEC
+	queue_redraw()
+	AudioManager.sfx("ui_move")
 
 ## 靠右排，第一件在最左邊。
 func _cell(i: int) -> Vector2:
@@ -40,8 +53,13 @@ func tap(i: int) -> void:
 	player.select_item(i)
 	AudioManager.sfx("ui_move")
 	Input.vibrate_handheld(12)
+	_left = minf(_left, 0.45)      # 讓玩家看到金框移過去再收
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
+	if visible:
+		_left -= d
+		if _left <= 0.0 or player == null or player.treasures.is_empty():
+			visible = false
 	if player == null or not is_instance_valid(player):
 		return
 	var k: String = str(player.bag_index)
